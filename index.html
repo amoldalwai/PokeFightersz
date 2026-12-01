@@ -15,17 +15,17 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 #tint{position:absolute;inset:0;pointer-events:none}
 #fxb{z-index:0}#fxf{z-index:20}
 .fighter{z-index:5}
-.fighter{position:absolute;left:0;top:0;transform-origin:50% 100%;pointer-events:none;will-change:transform}
+.fighter{position:absolute;left:0;top:0;transform-origin:50% 100%;pointer-events:none;will-change:transform;filter:var(--ol,)}
 .fighter.px,#cinePm{image-rendering:pixelated}
- .fighter.flash{filter:brightness(2.2)}
+ .fighter.flash{filter:brightness(2.2) var(--ol,)}
 .vr{flex:1;min-width:120px;accent-color:#ffb73a}.vo{width:44px;text-align:right;font:800 12px system-ui,Arial,sans-serif;color:#ffd34d}
 #opts .lab,#pause .lab{width:104px}#opts .col{max-height:520px;overflow-y:auto}
 #opts .est{font:600 12px system-ui,Arial,sans-serif;color:#ffe9a8;background:rgba(255,211,77,.1);border:1px solid rgba(255,211,77,.3);border-radius:10px;padding:6px 10px;justify-content:center}
 #hud .shk{position:absolute;left:0;right:0;bottom:-6px;height:4px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}#hud .shk i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffe54a,#fff)}#hud .r .shk i{margin-left:auto}#hud .shk i.imm{background:#6b7390}#hud .shk i.on{animation:shkp .25s infinite alternate}@keyframes shkp{to{opacity:.35}}
- .fighter.guard{filter:drop-shadow(0 0 6px var(--gl,#5af))}
-.fighter.frozen{filter:brightness(1.2) sepia(1) hue-rotate(170deg) saturate(3)}
-.fighter.poison{filter:hue-rotate(80deg) saturate(1.6)}
-.fighter.form{filter:hue-rotate(-40deg) saturate(1.7) brightness(1.15)}
+ .fighter.guard{filter:drop-shadow(0 0 6px var(--gl,#5af)) var(--ol,)}
+.fighter.frozen{filter:brightness(1.2) sepia(1) hue-rotate(170deg) saturate(3) var(--ol,)}
+.fighter.poison{filter:hue-rotate(80deg) saturate(1.6) var(--ol,)}
+.fighter.form{filter:hue-rotate(-40deg) saturate(1.7) brightness(1.15) var(--ol,)}
 .fighter.down{opacity:0;transition:opacity 1.2s}
 /* HUD like the reference: slanted green frames, orange life bar, ki percent, blue stamina */
 #hud{position:absolute;left:0;top:0;right:0;height:140px;pointer-events:none}
@@ -853,6 +853,63 @@ body:has(#pause.on) #practiceUI{display:none}
 .rsBig .rsMedal{width:58px;height:58px}
 #rsPanel h2{margin:0 0 3px;font:900 19px system-ui,sans-serif;letter-spacing:.5px;color:#fff;text-transform:none}
 .rsTag{display:inline-block;font:800 10px system-ui,sans-serif;letter-spacing:1px;padding:2px 8px;border-radius:99px;color:#fff;text-transform:uppercase;margin-right:4px}
+/* ---- per-Pokemon record pane (record.js) */
+#recPane{z-index:55}
+.rsDex{background:#0b1030;border:1px solid #26306a;border-radius:12px;padding:10px 12px;flex:none;text-align:left}.rsDh{display:flex;align-items:center;gap:8px}.rsDh .rsI{width:18px;height:18px;color:#ffd34d;flex:none}.rsDh b{font:900 12px system-ui,sans-serif;letter-spacing:1.5px;color:#fff}.rsDh em{margin-left:auto;font:700 12px system-ui,sans-serif;font-style:normal;color:#8fa0d8}
+.rsDf{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:8px 0}.rsDf span{font:700 10px system-ui,sans-serif;letter-spacing:1px;color:#8fa0d8}.rsDf b{display:block;font:800 13px system-ui,sans-serif;letter-spacing:0;color:#fff;margin-top:1px}
+.rsDex p{margin:0;font:500 13px/1.5 system-ui,sans-serif;color:#cdd6f4}
+#rsPanel #rsBtn{position:sticky;bottom:0;z-index:2;box-shadow:0 -8px 10px #0d1330}
+#rsRec{display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 12px;border-radius:12px;background:#1b2560;border:1px solid #3a4a94;color:#cfe0ff;font:800 13px system-ui,sans-serif;letter-spacing:1px;cursor:pointer;flex:none}#rsRec .rsI{width:20px;height:20px;color:#ffd34d;flex:none}#rsRec span{flex:1;text-align:left}#rsRec small{font:700 11px system-ui,sans-serif;color:#8fa0d8;letter-spacing:.3px}
+#rcHdr{position:absolute;left:0;top:0;right:0;height:52px;display:flex;align-items:center;gap:10px;padding:0 12px;background:linear-gradient(#1a2352,#111838);border-bottom:2px solid #2a3770}
+#rcHdr .rsBack{font:800 15px system-ui,sans-serif;padding:10px 16px;border-radius:99px;background:#25306a;color:#cfe0ff;border:1px solid #3a4a94;cursor:pointer}
+#rcHdr h1{font:900 18px system-ui,sans-serif;letter-spacing:2px;margin:0;color:#fff;text-shadow:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:left}
+#rcHdr h1 .rsI{width:24px;height:24px;color:#ffd34d}
+#rcHdr h1 small{flex-basis:100%;margin-left:32px;margin-top:-3px;font:700 11px system-ui,sans-serif;letter-spacing:.5px;color:#8fa0d8}
+.rcThs{display:flex;gap:6px}
+.rcTh{width:38px;height:38px;border-radius:10px;border:2px solid #2a3770;background:#0b1030;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;opacity:.7}
+.rcTh.sel{border-color:var(--c);opacity:1;box-shadow:0 0 10px var(--c)}.rcTh img{max-width:32px;max-height:32px;image-rendering:pixelated;margin-bottom:1px}
+#rcMain{position:absolute;left:0;right:0;top:52px;bottom:0;display:flex}
+.rcL{width:268px;flex:none;display:flex;flex-direction:column;align-items:center;gap:7px;padding:16px 14px;background:radial-gradient(circle at 50% 22%,color-mix(in srgb,var(--c) 28%,#0b1030),#0b1030 70%);border-right:2px solid #2a3770;text-align:center}
+.rcSp{width:150px;height:150px;display:flex;align-items:flex-end;justify-content:center}
+.rcSp img{width:150px;height:150px;object-fit:contain;object-position:bottom;image-rendering:pixelated;filter:drop-shadow(2px 0 0 var(--c)) drop-shadow(-2px 0 0 var(--c)) drop-shadow(0 2px 0 var(--c)) drop-shadow(0 -2px 0 var(--c)) drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+.rcL h2{margin:0;font:900 22px system-ui,sans-serif;color:#fff;letter-spacing:.5px;text-transform:none}
+.rcWL{display:flex;align-items:baseline;gap:5px}.rcWL b{font:900 34px system-ui,sans-serif}.rcWL b.g{color:#7dff9a}.rcWL b.r{color:#ff7a7a}.rcWL small{font:800 12px system-ui,sans-serif;color:#8fa0d8;margin-right:8px}
+.rcRate{width:200px;height:9px;border-radius:5px;background:#3a1620;overflow:hidden}.rcRate i{display:block;height:100%;background:linear-gradient(90deg,#4be07a,#9dff6a)}
+.rcRt{font:800 11px system-ui,sans-serif;letter-spacing:1.2px;color:#aab7d8}
+.rcMs{margin-top:4px}
+.rcStreak{display:flex;align-items:center;gap:6px;font:900 12px system-ui,sans-serif;letter-spacing:1px;color:#2a1600;background:linear-gradient(#ffe27a,#ffb02e);padding:5px 12px;border-radius:99px;box-shadow:0 0 14px rgba(255,170,40,.6)}.rcStreak .rsI{width:16px;height:16px}
+.rcR{flex:1;display:flex;flex-direction:column;min-width:0}
+.rcTabs{display:flex;gap:6px;padding:12px 14px 0}
+.rcTab{display:flex;align-items:center;gap:6px;font:800 12px system-ui,sans-serif;letter-spacing:1.2px;color:#9fb0d8;padding:9px 14px;border-radius:10px 10px 0 0;background:#141b45;border:1px solid #26306a;border-bottom:0;cursor:pointer}
+.rcTab .rsI{width:16px;height:16px;color:#ffd34d}.rcTab.sel{background:#1f2a66;color:#fff;box-shadow:inset 0 -3px 0 var(--c)}
+.rcBody{flex:1;overflow:auto;padding:14px;background:#0b1030;border-top:2px solid #26306a;margin:0 0 0 0}
+.rcTiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rcT{position:relative;background:#141b45;border:1px solid #26306a;border-radius:12px;padding:10px 10px 8px;text-align:left}
+.rcT div{position:absolute;right:8px;top:8px;width:22px;height:22px;color:#4a5aa0}.rcT.g div{color:#6fe39a}.rcT.o div{color:#ffa24d}.rcT.c div{color:#7fdcff}.rcT.y div{color:#ffd34d}
+.rcT b{display:block;font:900 26px system-ui,sans-serif;color:#fff;margin-top:12px}.rcT small{font:800 10px system-ui,sans-serif;letter-spacing:1.2px;color:#8fa0d8}
+.rcIns{display:flex;flex-direction:column;gap:6px;margin-top:12px}.rcIns div{font:600 13px system-ui,sans-serif;color:#cdd6f4;background:#141b45;border-radius:10px;padding:8px 12px;border-left:4px solid #5a6ab0;text-align:left}
+.rcIns .good{border-color:#4be07a}.rcIns .bad{border-color:#ff6a6a}.rcIns b{color:#fff}
+.rcSub{margin-top:10px;font:600 12px system-ui,sans-serif;color:#8fa0d8;text-align:left}.rcSub b{color:#fff}
+.rcBars{display:flex;flex-direction:column;gap:8px}.rcB{display:grid;grid-template-columns:150px 1fr 44px 34px;align-items:center;gap:10px;font:700 13px system-ui,sans-serif;color:#e8edff;text-align:left}
+.rcB>div{height:14px;border-radius:7px;background:#141b45;overflow:hidden}.rcB i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,var(--c),#fff8)}.rcB em{font-style:normal;color:#fff;text-align:right}.rcB small{color:#8fa0d8;text-align:right}
+.rcEmpty{font:600 13px system-ui,sans-serif;color:#8fa0d8;text-align:left}
+.rcGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.rcM{position:relative;border-radius:10px;background:#141b45;border:1px solid #26306a;padding:7px 8px 11px;overflow:hidden;text-align:left;border-left:4px solid var(--c)}
+.rcM b{display:block;font:800 10px system-ui,sans-serif;letter-spacing:.8px;color:#cdd6f4}.rcM span{font:900 17px system-ui,sans-serif;color:#fff}.rcM i{position:absolute;left:0;bottom:0;height:4px;background:linear-gradient(90deg,#4be07a,#9dff6a)}.rcM.no{opacity:.4}
+.rcSpark{display:flex;align-items:flex-end;gap:4px;height:46px;margin-bottom:10px;padding:6px 8px;background:#141b45;border-radius:10px}.rcSpark i{flex:1;border-radius:3px 3px 0 0}.rcSpark i.w{background:#4be07a}.rcSpark i.l{background:#ff6a6a}
+.rcHist{display:flex;flex-direction:column;gap:5px}.rcHist>div{display:grid;grid-template-columns:34px 1fr 52px 56px 190px;align-items:center;gap:10px;background:#141b45;border-radius:9px;padding:4px 10px;border-left:4px solid #4be07a;font:700 13px system-ui,sans-serif;text-align:left}
+.rcHist>div.l{border-color:#ff6a6a}.rcHist img{width:30px;height:30px;object-fit:contain;image-rendering:pixelated}.rcHist span{font-weight:900;letter-spacing:1px;color:#7dff9a}.rcHist .l span{color:#ff8a8a}.rcHist em{font-style:normal;color:#ffd34d}.rcHist small{color:#8fa0d8;font-size:11px;text-align:right}
+.rcNone{margin:auto;max-width:430px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}.rcNone .rsI{width:56px;height:56px;color:#4a5aa0}.rcNone b{font:900 16px system-ui,sans-serif;letter-spacing:1.5px;color:#fff}.rcNone small{font:600 13px system-ui,sans-serif;color:#9fb0d8;line-height:1.5}
+/* result screen line, picker chip, in-battle podium button */
+.rcRes{display:flex;align-items:center;gap:9px;background:linear-gradient(90deg,#1c2760,#141b45);border:1px solid #3a4a94;border-radius:10px;padding:6px 10px;margin:0 0 6px;cursor:pointer;text-align:left}
+.rcRes>b{width:24px;height:24px;color:#ffd34d;flex:none}.rcRes i{font:800 12px system-ui,sans-serif;font-style:normal;letter-spacing:.8px;color:#e8edff}
+.rcRes span{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}.rcRes u{display:inline-flex;align-items:center;gap:4px;text-decoration:none;font:800 10px system-ui,sans-serif;letter-spacing:.8px;color:#2a1600;background:linear-gradient(#ffe27a,#ffb02e);border-radius:99px;padding:2px 8px 2px 5px;animation:rcPop .5s cubic-bezier(.2,1.6,.4,1) both}.rcRes u .rsI{width:12px;height:12px}
+@keyframes rcPop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.rcChip{position:absolute;right:6px;bottom:6px;font:800 10px system-ui,sans-serif;letter-spacing:.5px;color:#cfe0ff;background:rgba(10,16,48,.85);border:1px solid #3a4a94;border-radius:6px;padding:1px 5px}
+#hud .recBtn{position:absolute;top:60px;width:30px;height:30px;padding:5px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:radial-gradient(circle at 50% 30%,#3a56a8,#16224e);color:#ffd34d;pointer-events:auto;cursor:pointer;z-index:3;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+#hud .l .recBtn{left:62px}#hud .r .recBtn{right:62px}#hud .recBtn:active{transform:scale(.9)}#hud .recBtn .rsI{width:100%;height:100%}
+body.watch #hud .recBtn,body.onl #hud .recBtn{display:none}
+.sRec{display:inline-grid;place-items:center;vertical-align:middle;margin-left:10px;width:30px;height:30px;padding:5px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:radial-gradient(circle at 50% 30%,#3a56a8,#16224e);color:#ffd34d;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.5)}.sRec:active{transform:scale(.9)}.sRec .rsI{width:100%;height:100%}
 .rsChips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.rsChips span{font:700 11px system-ui,sans-serif;color:#cdd6f4;background:#1d2656;border-radius:6px;padding:2px 6px}.rsChips span.pr{background:#3a3010;color:#ffd34d}
 .rsReq{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:#0b1030;border:1px solid #26306a;flex:none}
 .rsReq .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#26306a;color:#8fa0d8;flex:none;padding:6px}
@@ -944,8 +1001,8 @@ body:has(#pause.on) #practiceUI{display:none}
   <div id="tint"></div>
   <div id="vig"></div>
   <div id="hud">
-    <div class="side l"><div class="face"><img id="faceA" alt=""></div><div class="info"><div class="r1"><span class="pname" id="nameA"></span><span class="num" id="hpAn"></span></div><div class="hp"><div class="back"></div><div class="fill trail" id="hpAt"></div><div class="fill" id="hpA"></div></div><div class="r3"><span class="lbl">STAMINA</span><div class="sta"><i id="staA"></i></div><span class="spct" id="spA">0%</span></div><div class="r4"><span class="lbl">KI</span><div class="kibar"><i id="kibA"></i></div><span class="ki" id="kiA">0%</span><span class="lv" id="lvA"><i></i><i></i><i></i><i></i></span></div><div class="stat" id="stA"></div><div class="shk"><i id="shkA"></i></div></div></div>
-    <div class="side r"><div class="face"><img id="faceB" alt=""></div><div class="info"><div class="r1"><span class="pname" id="nameB"></span><span class="num" id="hpBn"></span></div><div class="hp"><div class="back"></div><div class="fill trail" id="hpBt"></div><div class="fill" id="hpB"></div></div><div class="r3"><span class="lbl">STAMINA</span><div class="sta"><i id="staB"></i></div><span class="spct" id="spB">0%</span></div><div class="r4"><span class="lbl">KI</span><div class="kibar"><i id="kibB"></i></div><span class="ki" id="kiB">0%</span><span class="lv" id="lvB"><i></i><i></i><i></i><i></i></span></div><div class="stat" id="stB"></div><div class="shk"><i id="shkB"></i></div></div></div>
+    <div class="side l"><div class="face"><img id="faceA" alt=""></div><button class="recBtn" id="recA" aria-label="Record"></button><div class="info"><div class="r1"><span class="pname" id="nameA"></span><span class="num" id="hpAn"></span></div><div class="hp"><div class="back"></div><div class="fill trail" id="hpAt"></div><div class="fill" id="hpA"></div></div><div class="r3"><span class="lbl">STAMINA</span><div class="sta"><i id="staA"></i></div><span class="spct" id="spA">0%</span></div><div class="r4"><span class="lbl">KI</span><div class="kibar"><i id="kibA"></i></div><span class="ki" id="kiA">0%</span><span class="lv" id="lvA"><i></i><i></i><i></i><i></i></span></div><div class="stat" id="stA"></div><div class="shk"><i id="shkA"></i></div></div></div>
+    <div class="side r"><div class="face"><img id="faceB" alt=""></div><button class="recBtn" id="recB" aria-label="Record"></button><div class="info"><div class="r1"><span class="pname" id="nameB"></span><span class="num" id="hpBn"></span></div><div class="hp"><div class="back"></div><div class="fill trail" id="hpBt"></div><div class="fill" id="hpB"></div></div><div class="r3"><span class="lbl">STAMINA</span><div class="sta"><i id="staB"></i></div><span class="spct" id="spB">0%</span></div><div class="r4"><span class="lbl">KI</span><div class="kibar"><i id="kibB"></i></div><span class="ki" id="kiB">0%</span><span class="lv" id="lvB"><i></i><i></i><i></i><i></i></span></div><div class="stat" id="stB"></div><div class="shk"><i id="shkB"></i></div></div></div>
     <div class="plt" id="plA"></div><div class="plt r" id="plB"></div><div id="timerWrap"></div><div id="timer">99</div><div id="wx"></div><div id="nNet"></div><div class="pips l" id="pipA"></div><div class="pips r" id="pipB"></div>
   </div>
   <div class="combo l" id="cbA"></div><div class="combo r" id="cbB"></div>
@@ -1126,6 +1183,7 @@ body:has(#pause.on) #practiceUI{display:none}
     <div id="rsToast"></div>
   </div></div>
   <div class="ov" id="trialPane"><div class="rsBoard"><div id="trBox"></div></div></div>
+  <div class="ov" id="recPane"><div class="rsBoard" id="rcBoard"></div></div>
   <div class="ov" id="starPane"><div class="rsBoard"><div id="rsStart"><h2>CHOOSE YOUR STARTERS</h2><p>Pick up to 3 to begin with. Everything else is unlocked with points.</p><div id="starOffer"></div><div id="starGo" class="off">PICK 1 TO 3</div></div></div></div>
   <div class="ov" id="opts">
     <nav id="optRail">
@@ -1153,6 +1211,8 @@ body:has(#pause.on) #practiceUI{display:none}
           <div class="ocard">
             <div class="oitem"><div class="t"><b>Frame rate</b><small>30 keeps the phone cooler and saves battery. 60 is smoothest. Max follows a 90 or 120 Hz screen.</small></div><div class="seg"><button class="fpschip" data-f="30">30</button><button class="fpschip" data-f="60">60</button><button class="fpschip" data-f="0">Max</button></div></div>
             <div class="oitem"><div class="t"><b>Effects</b><small>Reduced drops clouds and some particles. Online fights always use full effects.</small></div><div class="seg"><button class="fxchip" data-x="full">Full</button><button class="fxchip" data-x="low">Reduced</button></div></div>
+      <div class="oitem"><div class="t"><b>Screen shake</b><small>How hard the screen shakes on big hits. Turn it down or off if it bothers you.</small></div><div class="seg"><button class="shkchip" data-k="0">Off</button><button class="shkchip" data-k="0.5">Low</button><button class="shkchip" data-k="1">Normal</button><button class="shkchip" data-k="1.5">High</button></div></div>
+      <div class="oitem"><div class="t"><b>Type outline</b><small>A thin edge in the Pokémon's type colour so it stands out from the arena. It is turned off while Effects is Reduced.</small></div><div class="seg"><button class="olchip" data-o="1">On</button><button class="olchip" data-o="0">Off</button></div></div>
           </div>
         </section>
         <section id="oAudio"><h2>Audio</h2>
@@ -1218,6 +1278,7 @@ body:has(#pause.on) #practiceUI{display:none}
 <script src="data/backcut.js"></script>
 <script src="data/taunts.js"></script>
 <script src="data/abilities.js"></script>
+<script src="data/dexinfo.js"></script>
 <script src="data/typefx.js"></script>
 <script src="data/sigfx.js"></script>
 <script src="data/morefx.js"></script>
@@ -1228,6 +1289,8 @@ body:has(#pause.on) #practiceUI{display:none}
 <script src="data/tree.js"></script>
 <script src="data/moveids.js"></script>
 <script src="unlock.js"></script>
+<script src="record.js"></script>
+<script src="rankup.js"></script>
 <script src="variety.js"></script>
 <script src="game.js"></script>
 <script src="variety_moves.js"></script>

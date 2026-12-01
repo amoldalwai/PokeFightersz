@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), os = require('os');
 const root = path.join(os.tmpdir(), 'gi', 'icons-master'), all = [];
 for (const a of fs.readdirSync(root)) { const d = path.join(root, a); if (fs.statSync(d).isDirectory() && a !== 'badges') for (const f of fs.readdirSync(d)) if (f.endsWith('.svg')) all.push(a + '/' + f.slice(0, -4)); }
-const want = ['skoll/rank-1', 'skoll/rank-2', 'skoll/rank-3', 'laurels-trophy', 'medal', 'trophy', 'padlock', 'stopwatch', 'crossed-swords', 'bolt-spell-cast', 'checked-shield', 'swords-power', 'target-arrows'];
+const want = ['skoll/rank-1', 'skoll/rank-2', 'skoll/rank-3', 'laurels-trophy', 'medal', 'trophy', 'padlock', 'stopwatch', 'crossed-swords', 'bolt-spell-cast', 'checked-shield', 'swords-power', 'target-arrows', 'punch', 'shield-reflect', 'bullseye', 'flame', 'skull-crossed-bones', 'podium', 'id-card', 'scroll-unfurled', 'sparkles', 'sword-clash', 'star-formation', 'crown', 'diploma', 'hourglass'];
 const resolve = n => { if (n.includes('/')) return all.includes(n) ? n : null; const h = all.filter(a => a.split('/')[1] === n); return h.find(x => x.startsWith('lorc/')) || h.find(x => x.startsWith('delapouite/')) || h[0] || null; };
 const out = {}, miss = [];
 for (const n of want) { const id = resolve(n); if (!id) { miss.push(n); continue; } const svg = fs.readFileSync(path.join(root, id + '.svg'), 'utf8'); out[n.split('/').pop()] = [...svg.matchAll(/<path[^>]*?\sd="([^"]+)"/g)].map(m => m[1]).filter(d => d !== 'M0 0h512v512H0z').join(' '); }

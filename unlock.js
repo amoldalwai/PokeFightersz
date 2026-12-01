@@ -106,8 +106,8 @@ const PROG = (() => {
     if (o.win && S.d !== today()) { S.d = today(); mult *= 2; parts.push('FIRST WIN TODAY \u00d72'); }
     const td = today(); if (S.dd !== td) { S.dd = td; S.dn = 0; } S.dn++; if (S.dn > DAY_FULL) { mult *= .5; parts.push('OVER ' + DAY_FULL + ' FIGHTS TODAY \u00d70.5'); }
     const pts = Math.round(sub * mult); S.p += pts;
-    const add = o.win ? ({ Hard: 4, Normal: 3, Easy: 2 }[o.diff] || 3) : 1, before = mLv(o.you); S.ms[o.you] = mpts(o.you) + add; const lv = mLv(o.you);
-    const m = { id: o.you, add, lv, up: lv > before, pts: mpts(o.you), base: MLV[lv], next: lv >= 4 ? 0 : MLV[lv + 1] };
+    const add = o.win ? ({ Hard: 4, Normal: 3, Easy: 2 }[o.diff] || 3) : 1, before = mLv(o.you), op = mpts(o.you), ty = prim(o.you), tb = typeRank(ty), tp0 = typePts(ty); S.ms[o.you] = mpts(o.you) + add; const lv = mLv(o.you), ta = typeRank(ty);
+    const m = { id: o.you, add, lv, up: lv > before, from: op, pts: mpts(o.you), base: MLV[lv], next: lv >= 4 ? 0 : MLV[lv + 1], ty: { t: ty, lv: ta, up: ta > tb, from: tp0, to: typePts(ty) } };
     save(); paint();
     return { pts, parts, goal: goal(), m };
   }
@@ -118,9 +118,10 @@ const PROG = (() => {
   function buy(id) {
     const c = cost(id); if (owns(id) || S.p < c || status(id) !== 'avail') return;
     S.p -= c; S.own[id] = 1;
-    let msg = 'UNLOCKED ' + nm(dx(id).name).toUpperCase(); const T = build(prim(id)), same = T.L.filter(x => tier(x) === tier(id));
-    if (same.every(x => S.own[x])) { const b = Math.round(c / 2); S.p += b; msg += '  \u00b7  TIER ' + ROM[tier(id)] + ' CLEARED +' + b; }
+    let msg = 'UNLOCKED ' + nm(dx(id).name).toUpperCase(), bonus = 0; const T = build(prim(id)), same = T.L.filter(x => tier(x) === tier(id));
+    if (same.every(x => S.own[x])) { const b = Math.round(c / 2); bonus = b; S.p += b; msg += '  \u00b7  TIER ' + ROM[tier(id)] + ' CLEARED +' + b; }
     save(); paint(); toast(msg, ''); render();
+    if (typeof RU !== 'undefined') RU.show([{ k: 'unlock', id, tier: tier(id), bonus }]);
   }
   function toast(t, cl) { const e = $$('rsToast'); e.textContent = t; e.className = 'show ' + cl; clearTimeout(toastT); toastT = setTimeout(() => { e.className = cl; }, 2200); }
   // ---- moves: the first FREE_MOVES of a Pokémon's list are free, the rest are bought; the price follows the move's stamina cost (its strength). Signature moves also need ADEPT mastery.
@@ -187,6 +188,11 @@ const PROG = (() => {
   const bar = (pc, lv) => `<div class="rsBar l${lv}"><i style="width:${Math.max(0, Math.min(100, pc))}%"></i></div>`;
   const row = (ic, title, sub, ok, extra = '') => `<div class="rsReq${ok ? ' ok' : ''}"><div class="ic">${gi(ic)}</div><div class="tx"><b>${title}</b><small>${sub}</small>${extra}</div><div class="st">${ok ? '\u2713' : ''}</div></div>`;
   function masteryRow(id) { const lv = mLv(id), pts = mpts(id), nx = lv >= 4 ? 0 : MLV[lv + 1]; return row(RICON[lv], `${nm(dx(id).name)} mastery: ${MNAME[lv] || 'not ranked yet'}`, `${pts} mastery points${nx ? ' \u00b7 next rank at ' + nx : ' \u00b7 top rank'}`, lv > 0, bar(nx ? (pts - MLV[lv]) / (nx - MLV[lv]) * 100 : 100, lv)); }
+  function dexBlock(id) { // Pokedex entry (category, size, habitat, ability and the PokeAPI text) from data/dexinfo.js
+    const p = dx(id), d = typeof DEXINFO !== 'undefined' && DEXINFO[id]; if (!d) return '';
+    const ab = typeof ABIL_OF !== 'undefined' && ABIL_OF[id], f = (k, v) => `<span>${k}<b>${v}</b></span>`;
+    return `<div class="rsDex"><div class="rsDh">${gi('scroll-unfurled')}<b>POK\u00c9DEX</b><em>${d[0]} Pok\u00e9mon</em></div><div class="rsDf">${f('HEIGHT', p.h + ' m')}${f('WEIGHT', p.w + ' kg')}${d[1] ? f('HABITAT', nm(d[1])) : ''}${ab ? f('ABILITY', nm(ab)) : ''}</div><p>${d[2]}</p></div>`;
+  }
   function panel() {
     const P = $$('rsPanel'), id = sel;
     if (!id || prim(id) !== type) {
@@ -198,8 +204,10 @@ const PROG = (() => {
     const p = dx(id), st = status(id), t = tier(id), q = par(id), c = cost(id);
     P.style.setProperty('--c', hex(p.types[0]));
     let html = `<div class="rsHead"><div class="rsBig" style="--c:${hex(p.types[0])}"><img src="${stillUrl(p)}" alt=""></div><div><h2>${nm(p.name)}${t === 5 ? ' <span style="color:#ffd34d">\u2605</span>' : ''}</h2><div>${p.types.map(x => `<span class="rsTag" style="background:${hex(x)}">${x}</span>`).join('')}<span class="rsTag" style="background:#2d3978">TIER ${ROM[t]}</span></div><div class="rsChips"><span>HP ${p.hp}</span><span>ATK ${p.atk}</span><span>SPA ${p.spa}</span><span>SPE ${p.spe}</span><span>POWER ${bst(id)}</span>${st === 'owned' ? '' : `<span class="pr">PRICE ${c}</span>`}</div></div></div>`;
+    html += dexBlock(id);
     if (st === 'owned') {
       html += masteryRow(id) + `<div class="rsNote">Win with ${nm(p.name)} to raise its mastery. Adept unlocks its signature \u2605 moves, and higher ranks open its evolutions.</div><div id="rsBtn" class="own">\u2713 UNLOCKED</div>`;
+      const rc = typeof REC !== 'undefined' && REC.get(id); html += `<div id="rsRec" data-id="${id}">${gi('podium')}<span>VIEW RECORD</span><small>${rc ? rc.w + 'W \u2013 ' + (rc.f - rc.w) + 'L' : 'no fights yet'}</small></div>`;
     } else {
       const rs = reqs(id);
       for (const r of rs) {
@@ -237,7 +245,7 @@ const PROG = (() => {
   function init() {
     $$('rsTabs').onclick = e => { const t = e.target.closest('.rsTab'); if (!t) return; type = t.dataset.t; sel = 0; render(); $$('rsTreeWrap').scrollTo(0, 0); };
     $$('rsTree').onclick = e => { const n = e.target.closest('.rsNode'); if (!n) return; sel = +n.dataset.id; render(); };
-    $$('rsPanel').onclick = e => { const g = e.target.closest('#rsBtn.go'); if (g) { buy(+g.dataset.id); return; } const t = e.target.closest('#rsBtn.trial'); if (t) trialOpen(+t.dataset.id); };
+    $$('rsPanel').onclick = e => { const rr = e.target.closest('#rsRec'); if (rr) { REC.open(+rr.dataset.id); return; } const g = e.target.closest('#rsBtn.go'); if (g) { buy(+g.dataset.id); return; } const t = e.target.closest('#rsBtn.trial'); if (t) trialOpen(+t.dataset.id); };
     $$('rsBack').onclick = () => { audio(); showScreen('title'); };
     $$('rsUa').onclick = () => setUA(!S.ua); $$('optUA').onclick = () => setUA(!S.ua);
     $$('tRes').onclick = open; $$('tPtsB').onclick = open;
@@ -264,13 +272,13 @@ const PROG = (() => {
     let rt = 0; const rb = $$('pgReset');
     rb.onclick = () => {
       if (!rt) { rb.textContent = 'TAP AGAIN: THIS ERASES ALL PROGRESS'; rt = setTimeout(() => { rt = 0; rb.textContent = 'ERASE PROGRESS'; }, 3500); return; }
-      clearTimeout(rt); rt = 0; rb.textContent = 'ERASE PROGRESS'; S = fresh(); save(); paint(); $$('pgCode').value = ''; backupMsg('Progress erased.', true); starters();
+      clearTimeout(rt); rt = 0; rb.textContent = 'ERASE PROGRESS'; S = fresh(); save(); if (typeof REC !== 'undefined') REC.wipe(); paint(); $$('pgCode').value = ''; backupMsg('Progress erased.', true); starters();
     };
     paint(); if (!S.st && !demoUrl && !q.has('preview') && !q.has('go') && !q.has('howto')) setTimeout(starters, 0);
   }
   return {
     init, owns, firstOwned, award, add, count, paint, open, openTo, setUA, hasMove, buyMove, moveCost, movePower, FREE_MOVES, needStart: () => !S.st, status,
-    mLv, mpts, mini, chip, trialOpen, trialPass, trialEval, trialHud, TRIAL_SECS, TRIAL_FEE, GOALS, goalName: g => GOALS[g].n, typeRank, typePts, MNAME, gi,
+    mLv, mpts, mini, chip, trialOpen, trialPass, trialEval, trialHud, TRIAL_SECS, TRIAL_FEE, GOALS, goalName: g => GOALS[g].n, typeRank, typePts, MNAME, MLV, TRK, gi,
     get ua() { return !!S.ua; }, get points() { return S.p; },
     // test helpers
     _get: () => S, _set: v => { S = v; save(); paint(); }, _fresh: fresh, _cost: cost, _reqs: reqs,
