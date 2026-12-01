@@ -22,6 +22,9 @@ const nm = s => s.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ')
 const rnd = (a, b) => a + Math.random() * (b - a);
 // Gen 1 type chart from PokeAPI (data/typechart.js): multiplier of an attack type against a list of defending types
 const effect = (ty, types) => { const row = TYPECHART[ty] || {}; let m = 1; for (const t of types) m *= row[t] === undefined ? 1 : row[t]; return m; };
+const softEff = e => e === 0 ? .25 : e >= 4 ? 2.2 : e > 1 ? 1.6 : e <= .25 ? .5 : e < 1 ? .7 : 1; // damage actually dealt for a type matchup: an edge decides a fight, it does not end it
+const DMG_CAP = 2.2, beamCost = f => !f.cbUsed && f.hp > 0 && f.hp < f.maxhp * .3 ? 35 : 50; // stacked bonuses never pass x2.2; below 30% HP the beam costs less, once a round
+const isWhiff = f => f.whiffT > 0 || !!(f.act && f.act.name === 'melee' && !f.act.landed && f.act.t >= .28); // a melee that touched nothing leaves its user open
 const rollMiss = acc => Math.random() * 100 >= acc;
 const fixAcc = a => 100 - (100 - (a || 100)) * .85;
 const TYPE_ICON = { normal: '⭐', fire: '🔥', water: '💧', electric: '⚡', grass: '🍃', ice: '❄️', fighting: '🥊', poison: '☠️', ground: '🏜️', flying: '🦅', psychic: '🔮', bug: '🐛', rock: '⛰️', ghost: '👻', dragon: '🐉' };
@@ -162,7 +165,8 @@ function buildKit(p) {
 
 // ---------------------------------------------------------------- sound (made with the browser, no files)
 let ac = null;
-function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } return ac; }
+function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(loadSmp, 0); } catch (e) { } } return ac; }
+addEventListener('pointerdown', () => audio(), { once: true }); addEventListener('keydown', () => audio(), { once: true }); // the sound engine and sample files wake on the first tap
 let PJ = 1;
 function tone(freq, dur, type = 'square', vol = .07, slide = 0) {
   const a = audio(); if (!a) return;
@@ -190,7 +194,40 @@ const SFX = {
   smash: () => { noise(.4, .25); tone(55, .5, 'sawtooth', .13, -20); }, ability: () => { tone(520, .35, 'sine', .05, 520); tone(780, .3, 'sine', .035, 400); },
   chime: () => { tone(880, .12, 'triangle', .05); setTimeout(() => tone(1320, .2, 'triangle', .05), 90); },
 };
-const sfx = n => { if (muted) return; try { SFX[n] && SFX[n](); } catch (e) { } };
+const sfx = n => { if (muted) return; try { if (n in SMP_CUE) { const s = SMP_CUE[n]; if (s === null ? !!SMP.h01 : smpPlay(s)) { if (s && SMP_DUCK.has(s)) duck(); return; } } SFX[n] && SFX[n](); } catch (e) { } };
+SFX.whiff = () => { noise(.12, .05); tone(500, .1, 'sawtooth', .02, -250); }; SFX.dash = SFX.whip;
+// sampled layer: real CC0 recordings (assets/sfx, see Credits) layered over the synth, which stays as the fallback while files load or if one is missing.
+// Layers are [variants, gain, rate, delay]; variants and pitch use the view random so the simulation is never touched.
+const SMP = {}, SMP_GAIN = 1.6, SMP_DUCK = new Set(['heavy', 'crit', 'ko', 'smash']);
+const S_HIT = { light: ['h22', 'h23', 'h25', 'h28'], heavy: ['h01', 'h03', 'h07', 'h08'], crit: ['h02', 'h04', 'h10'] }, S_SOFT = ['impactSoft_heavy_000', 'impactSoft_heavy_001'];
+const SMP_SETS = {
+  light: [[S_HIT.light, 1, 1, 0]], heavy: [[S_HIT.heavy, 1, 1, 0], [S_SOFT, .7, .9, .01]],
+  crit: [[S_HIT.crit, 1, 1, 0], [['impactSoft_heavy_002'], .7, .8, 0], [['impactMetal_heavy_000'], .35, 1.25, 0], [['impactBell_heavy_000', 'impactBell_heavy_002'], .4, 1.4, .02]],
+  block: [[['impactPlate_medium_000', 'impactPlate_medium_001'], .9, 1.1, 0], [['impactMetal_light_000', 'impactMetal_light_001'], .5, 1.2, 0]],
+  parry: [[['impactMetal_medium_001'], .9, 1.3, 0], [['impactBell_heavy_002'], .55, 1.6, .01], [['impactGlass_light_000'], .4, 1.5, .02]],
+  whiff: [[['knifeSlice', 'knifeSlice2'], .7, 1, 0]], dash: [[['drawKnife1', 'drawKnife2'], .5, 1.3, 0], [['cloth3'], .45, 1, 0]],
+  ko: [[['explosionCrunch_000'], .8, .9, 0], [['impactPunch_heavy_004'], 1, .8, 0], [['lowFrequency_explosion_000'], .7, 1, .05]],
+  smash: [[['lowFrequency_explosion_000'], .9, 1, 0], [['impactPunch_heavy_003'], 1, .85, 0]], boom: [[['explosionCrunch_000', 'explosionCrunch_001'], .9, 1, 0]],
+  t_fire: [[['thrusterFire_000'], .5, 1.1, 0]], t_water: [[['slime_000'], .6, 1.3, 0]], t_electric: [[['laserRetro_000'], .45, 1.1, 0]], t_grass: [[['cloth2'], .7, 1.1, 0]],
+  t_ice: [[['impactGlass_light_000'], .6, 1.2, 0]], t_ground: [[['impactSoft_heavy_002'], 1, .8, 0]], t_rock: [[['impactMining_000'], .9, 1, 0]], t_fighting: [[['impactPunch_heavy_004'], .8, 1, 0]],
+  t_poison: [[['slime_001'], .6, .8, 0]], t_psychic: [[['forceField_000'], .5, 1, 0]], t_ghost: [[['spaceEngineLow_000'], .4, 1.2, 0]], t_bug: [[['impactTin_medium_000'], .6, 1.4, 0]],
+  t_flying: [[['knifeSlice2'], .6, 1.1, 0]], t_dragon: [[['lowFrequency_explosion_001'], .7, 1, 0]], t_normal: [[['impactGeneric_light_001'], .6, 1, 0]],
+  ui: [[['click_001'], .6, 1, 0]], go: [[['confirmation_001'], .7, 1, 0]], pick: [[['pluck_001'], .7, 1, 0], [['pluck_002'], .6, 1.5, .08]], heal: [[['confirmation_003'], .7, 1, 0]],
+  chime: [[['impactGlass_light_000'], .5, 1.3, 0]], ability: [[['maximize_003'], .7, 1, 0]],
+};
+const SMP_CUE = { hit: 'light', block: 'block', parry: 'parry', smash: 'smash', boom: 'boom', ko: 'ko', ui: 'ui', go: 'go', pick: 'pick', heal: 'heal', chime: 'chime', ability: 'ability', whiff: 'whiff', dash: 'dash', crit: null }; // crit is already inside the hit sound, so its own cue goes quiet once samples are ready
+let smpOut = null, duckUntil = 0; const duck = () => { duckUntil = performance.now() + 250; };
+function loadSmp() {
+  const a = ac; if (!a || SMP.__on) return; SMP.__on = 1; const names = new Set(); for (const k in SMP_SETS) for (const l of SMP_SETS[k]) for (const v of l[0]) names.add(v);
+  for (const n of names) { const x = new XMLHttpRequest(); x.open('GET', 'assets/sfx/' + n + (/^h\d/.test(n) ? '.flac' : '.ogg')); x.responseType = 'arraybuffer'; x.onload = () => { try { const p = a.decodeAudioData(x.response, b => { SMP[n] = b; }, () => { }); if (p && p.catch) p.catch(() => { }); } catch (e) { } }; x.send(); }
+}
+function smpPlay(set, cn = 1) {
+  const a = ac, lay = SMP_SETS[set]; if (!a || !lay || !lay[0][0].some(v => SMP[v])) return false;
+  if (!smpOut) { const c = a.createDynamicsCompressor(); c.threshold.value = -8; c.knee.value = 6; c.ratio.value = 12; c.attack.value = .002; c.release.value = .1; c.connect(a.destination); smpOut = c; }
+  const pj = (.95 + NETG.vr() * .1) * (1 + Math.min(.5, (cn - 1) * .06)), t0 = a.currentTime + .005;
+  for (const [vs, g, r, d] of lay) { const ok = vs.filter(v => SMP[v]); if (!ok.length) continue; const s = a.createBufferSource(), gn = a.createGain(); s.buffer = SMP[ok[Math.floor(NETG.vr() * ok.length)]]; s.playbackRate.value = r * pj; gn.gain.value = g * SMP_GAIN * VOL.fx; s.connect(gn); gn.connect(smpOut); s.start(t0 + d); }
+  return true;
+}
 const HIT_SFX = {
   fire: () => { noise(.2, .14); tone(110, .18, 'sawtooth', .07, -40); }, water: () => { tone(500, .14, 'sine', .08, -300); noise(.08, .08); }, electric: () => SFX.zap(),
   grass: () => { noise(.1, .1); tone(700, .09, 'triangle', .05, 200); }, ice: () => { tone(1400, .18, 'triangle', .06, -500); tone(2100, .1, 'sine', .04); },
@@ -199,7 +236,7 @@ const HIT_SFX = {
   ghost: () => { tone(240, .35, 'sawtooth', .04, -120); noise(.1, .08); }, bug: () => { tone(1000, .08, 'square', .04, 300); noise(.08, .08); }, flying: () => SFX.whip(),
   dragon: () => { noise(.2, .14); tone(90, .3, 'sawtooth', .09, -20); },
 };
-const hitSfx = (ty, cn = 1) => { if (muted) return; PJ = (.86 + NETG.vr() * .28) * (1 + Math.min(.5, (cn - 1) * .06)); try { (HIT_SFX[ty] || SFX.hit)(); } catch (e) { } PJ = 1; }; // a longer combo rises in pitch
+const hitSfx = (ty, cn = 1, kind = 'light') => { if (muted) return; try { if (smpPlay(kind, cn)) { smpPlay('t_' + (ty || 'normal'), cn); if (SMP_DUCK.has(kind)) duck(); return; } } catch (e) { } PJ = (.86 + NETG.vr() * .28) * (1 + Math.min(.5, (cn - 1) * .06)); try { (HIT_SFX[ty] || SFX.hit)(); } catch (e) { } PJ = 1; }; // a longer combo rises in pitch
 let vibeOn = true; try { vibeOn = localStorage.getItem('pf_vibe') !== '0'; } catch (e) { }
 let lastBuzz = 0;
 const buzz = ms => { // phone vibration: the app bridge when running in the Android app, the browser API otherwise
@@ -296,7 +333,7 @@ function fileTick() {
   if (bgHold) return;
   const battle = musicOn && !muted && (state === 'intro' || state === 'fight' || state === 'ko' || state === 'pause');
   if (battle && !MUS.inB) { MUS.inB = true; musEl.idx = pickMusic(); musEl.last = musEl.idx; } else if (!battle) MUS.inB = false;
-  MUS.fileOn = battle && musEl.idx >= 0; const fi = MUS.fileOn ? musEl.idx : -1, target = fi >= 0 ? FILE_VOL * VOL.mus * (state === 'pause' ? .4 : 1) : 0;
+  MUS.fileOn = battle && musEl.idx >= 0; const fi = MUS.fileOn ? musEl.idx : -1, target = fi >= 0 ? FILE_VOL * VOL.mus * (state === 'pause' ? .4 : 1) * (performance.now() < duckUntil ? .35 : 1) : 0;
   if (fi >= 0 && musEl.cur !== fi) { if (musEl.a) musEl.a.pause(); const a = new Audio('assets/music/' + MUSIC[fi].f); a.loop = true; a.volume = 0; musEl.a = a; musEl.cur = fi; musEl.vol = 0; }
   const a = musEl.a; if (!a) return; musEl.vol += (target - musEl.vol) * .12; a.volume = clamp(musEl.vol, 0, 1);
   if (fi >= 0 && a.paused) { const p = a.play(); if (p && p.catch) p.catch(() => { }); } else if (fi < 0 && musEl.vol < .01 && !a.paused) { a.pause(); musEl.cur = -1; }
@@ -522,7 +559,7 @@ const ANIM_OF = { strike: ['Charge'], blast: ['Charge', 'Shoot'], cannon: ['Char
 
 // flying and ghost types (and a few floaters) hover above the ground instead of standing on it
 // which three of a Pokémon's specials the player takes into a fight (chosen in the menu, remembered per Pokémon)
-let loadouts = {}; try { const l = JSON.parse(localStorage.getItem('pf_ld') || '{}'); for (const id in l) if (Array.isArray(l[id]) && l[id].every(Number.isInteger)) loadouts[id] = l[id]; } catch (e) { } // the three specials chosen per Pokémon, kept between sessions
+let trialRun = null, trialSaved = null; let loadouts = {}; try { const l = JSON.parse(localStorage.getItem('pf_ld') || '{}'); for (const id in l) if (Array.isArray(l[id]) && l[id].every(Number.isInteger)) loadouts[id] = l[id]; } catch (e) { } // the three specials chosen per Pokémon, kept between sessions
 const saveLd = () => { try { localStorage.setItem('pf_ld', JSON.stringify(loadouts)); } catch (e) { } };
 let aiPick = {}; // the AI's three specials are rolled at random per Pokémon; the menu shows the set the next fight will use, and a new roll follows each fight start
 const defaultSpecIndices = kit => kit.defaultSpecIndices || kit.pool.slice(0, 3).map((_, i) => i);
@@ -533,7 +570,7 @@ function specsFor(p, isAI) {
     let r = aiPick[p.id]; if (!r || !r.every(i => pool[i])) { const ix = pool.map((_, i) => i); for (let i = ix.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ix[i], ix[j]] = [ix[j], ix[i]]; } r = aiPick[p.id] = ix.slice(0, 3); }
     return r.map(i => pool[i]);
   }
-  return defaultSpecIndices(kit).map(i => pool[i]);
+  return ownedDefault(p, kit).map(i => pool[i]);
 }
 const FLOATERS = new Set(['mew', 'mewtwo', 'koffing', 'weezing', 'magnemite', 'magneton', 'unown', 'porygon2', 'celebi', 'baltoy', 'claydol', 'lunatone', 'solrock', 'chimecho', 'beldum', 'metang', 'metagross', 'castform', 'deoxys', 'latias', 'latios', 'jirachi']);
 function visiblePoseMetrics(img, info) {
@@ -572,17 +609,17 @@ function makeFighter(p, side, isAI, hpMul, set) {
   };
 }
 async function startMatch(opts) {
-  tourOn = !!(opts && opts.tour); demo = demoUrl || !!(opts && opts.watch); document.body.classList.toggle('watch', demo && !demoUrl);
+  if (!(opts && opts.trial)) trialRestore(); $('restartBtn').style.display = trialRun ? 'none' : ''; tourOn = !!(opts && opts.tour); demo = demoUrl || !!(opts && opts.watch); document.body.classList.toggle('watch', demo && !demoUrl);
   if (tourOn && tour && !tour.over && tour.scout && tour.scout.r === tour.round) aiPick[tour.scout.id] = tour.scout.ix; // the opponent uses exactly the moves that were scouted on the bracket screen
   VAR.S.fixedStyle = tourOn && tour && !tour.over && tour.scout && tour.scout.r === tour.round ? tour.scout.st : aceChallenge ? CUP_STYLE[aceChallenge] : null; VAR.S.lockStyle = !!(tourOn && tour && tour.round === 3 || aceChallenge); // scouted and leader styles are fixed
   const ol = opts && opts.online; if (ol) { demo = false; spriteStyle = ol.sprite; bestOf = ol.bestOf; lowQ = false; themeIdx = ol.theme; setTheme(THEMES[themeIdx]); }
   MUS.battle = ['battleA', 'battleB', 'battleC'][(selYou * 7 + selRival * 3 + (typeof themeIdx === 'number' ? themeIdx : 0)) % 3];
   const d = DIFF[selDiff]; lab = !!(opts && opts.lab); practice = lab || !!(opts && opts.practice); document.body.classList.toggle('lab', lab); dummyMode = 0; $('dummyBtn').textContent = 'DUMMY: IDLE';
-  for (const id of ['title', 'menu', 'over', 'pause', 'opts', 'movesPane', 'labPane', 'tourPane', 'cupPane', 'netPane', 'treePane']) $(id).classList.remove('on'); $('title').classList.remove('on'); $('opts').classList.remove('on');
+  for (const id of ['title', 'menu', 'over', 'pause', 'opts', 'movesPane', 'labPane', 'tourPane', 'cupPane', 'netPane', 'treePane', 'trialPane']) $(id).classList.remove('on'); $('title').classList.remove('on'); $('opts').classList.remove('on');
   const pa = dexById(ol ? ol.pa : lab ? labId : selYou), pb = ol ? dexById(ol.pb) : lab ? pa : dexById(selRival);
   const [sa, sb] = await Promise.all([loadSet(pa), loadSet(pb)]);
   NETG.rngOn(ol && ol.seed);
-  P = makeFighter(pa, -1, false, 1, sa); E = makeFighter(pb, 1, !ol, ol ? 1 : d.hp * tourHp(), sb); aiPick = {};
+  P = makeFighter(pa, -1, false, 1, sa); E = makeFighter(pb, 1, !ol, ol ? 1 : d.hp * tourHp() * (trialRun ? .75 : 1), sb); aiPick = {};
   if (ol) { P.specs = ol.spP.map(i => P.kit.pool[i]); E.specs = ol.spE.map(i => E.kit.pool[i]); }
   if (lab) { P.ability = labAbility(pa); E.ability = { name: '' }; E.maxhp = E.hp = E.hpTrail = 1e7; } // practise: the target is an invisible, unbreakable dummy
   cur = { pa, pb, sa, sb }; rounds = { a: 0, b: 0, n: 1 }; stats = { dealt: 0, taken: 0, combo: 0, parry: 0, t: 0 }; prepFighters(); if (SPV) { const wt = []; for (const f of [P, E]) { for (const s of f.specs) if (s) wt.push(s.type); wt.push(f.kit.ranged.type, f.kit.beam.type); } SPV.warm(wt); }
@@ -608,7 +645,7 @@ function prepFighters() {
 }
 function resetField() {
   jfx = []; kick = 0; bclash = null; $('tug').classList.remove('on'); $('tapBtn').classList.remove('on'); $('bars').classList.remove('on'); tmClear(); if (SPV) SPV.reset(); for (const f of [P, E]) if (f) { f.spinT = 0; f.shockT = f.shockImm = f.shock = 0; f.shkLog = null; f.flyBack = null; } projectiles = []; vines = []; beams = []; waves = []; rocks = []; zones = []; strikes = []; booms = []; cracks = []; sparks = []; floaters = []; rings = []; puffs = []; pillars = []; popups = []; decals = []; hazards = []; pickups = []; impacts = []; clashes = []; clashT = 0; hzT = rnd(14, 20); pkT = rnd(20, 55); pkDone = false; washA = 0; VAR.reset();
-  matchTime = bestOf > 1 && !practice ? 120 : 180; shake = 0; freeze = 0; winner = null; introT = 0; overT = 0; camX = clamp(WORLD_W / 2 - W / 2, 0, WORLD_W - W); flashT = 0; cine = null; slowT = 0; camZ = 1; punch = 0; $('cine').classList.remove('on'); $('mvbA').classList.remove('on'); $('mvbB').classList.remove('on');
+  matchTime = trialRun ? PROG.TRIAL_SECS : bestOf > 1 && !practice ? 120 : 180; shake = 0; freeze = 0; winner = null; introT = 0; overT = 0; camX = clamp(WORLD_W / 2 - W / 2, 0, WORLD_W - W); flashT = 0; cine = null; slowT = 0; camZ = 1; punch = 0; $('cine').classList.remove('on'); $('mvbA').classList.remove('on'); $('mvbB').classList.remove('on');
 }
 // best of 3: after each knockout the fighters are reset and the next round starts without leaving the arena
 function updatePips() {
@@ -1006,15 +1043,19 @@ function damage(att, def, amount, knock, pt, big, ty) {
   }
   const eff = ty ? effect(ty, def.kit.types) : 1, stab = ty && att.kit.types.includes(ty) ? 1.15 : 1;
   const cHit = !!(def.act && def.act.t < .3 && amount > 0 && !att.reflecting && !att.hazard), jugS = def.canJuggle && def.z > 20 ? Math.pow(.8, def.juggleN) : 1, abil = att.ability || {};
-  let d0 = amount * att.mult * VAR.dmgMul(att, def, ty, amount) * (att.debT > 0 ? .72 : 1) * (def.shieldT > 0 ? .5 : 1) * (att.isAI ? DIFF[selDiff].dmg * (tourOn && tour ? 1 + .05 * tour.round : 1) : 1) * (eff === 0 ? .15 : clamp(eff, .25, 4)) * stab * wxMul(ty) * (abil.boost && att.abilOn && ty && att.kit.types.includes(ty) ? 1.5 : 1) * (abil.guts && statusy(att) ? 1.2 : 1) * (att.burnT > 0 ? .8 : 1) * (LIFE && att.hp > 0 && att.hp < att.maxhp * .25 ? 1.2 : 1) * (cHit ? 1.25 : 1) * jugS * (def.ability.multi && def.hp >= def.maxhp * .95 ? .5 : 1) * (def.ability.armor || 1) * (abil.atk || 1) * (def.ability.resist && def.ability.resist.includes(ty) ? .5 : 1) * (def.ability.scale && statusy(def) ? .72 : 1) * (def.sleepT > 0 ? 1.3 : 1) * DMG_SCALE * GM.dmg * (att.shockT > 0 && att.shockV === 2 ? .5 : 1);
-  const crit = amount >= 14 && !att.reflecting && !def.ability.nocrit && Math.random() < .07 + (abil.crit || 0); if (crit) d0 *= 1.5;
+  const vm = VAR.dmgMul(att, def, ty, amount);
+  const crit = amount >= 14 && !att.reflecting && !def.ability.nocrit && Math.random() < .07 + (abil.crit || 0);
+  const live = amount > 0 && !att.hazard && !att.reflecting, whiffPun = live && isWhiff(def), pry = live && att.pryT > now;
+  const boost = Math.min(DMG_CAP, att.mult * vm * softEff(eff) * stab * wxMul(ty) * (abil.boost && att.abilOn && ty && att.kit.types.includes(ty) ? 1.5 : 1) * (abil.guts && statusy(att) ? 1.2 : 1) * (LIFE && att.hp > 0 && att.hp < att.maxhp * .25 ? 1.2 : 1) * (cHit ? 1.25 : 1) * (abil.atk || 1) * (def.sleepT > 0 ? 1.3 : 1) * (crit ? 1.5 : 1) * (whiffPun ? 1.2 : 1));
+  let d0 = amount * boost * (att.debT > 0 ? .72 : 1) * (def.shieldT > 0 ? .5 : 1) * (att.isAI ? DIFF[selDiff].dmg * (tourOn && tour ? 1 + .05 * tour.round : 1) * (trialRun ? .75 : 1) : 1) * (att.burnT > 0 ? .8 : 1) * jugS * (def.ability.multi && def.hp >= def.maxhp * .95 ? .5 : 1) * (def.ability.armor || 1) * (def.ability.resist && def.ability.resist.includes(ty) ? .5 : 1) * (def.ability.scale && statusy(def) ? .72 : 1) * (pry ? .5 : 1) * DMG_SCALE * GM.dmg * (att.shockT > 0 && att.shockV === 2 ? .5 : 1);
   if (now - def.comboT < .9) def.comboN++; else def.comboN = 0; def.comboT = now; d0 *= Math.max(.45, 1 / (1 + .22 * def.comboN)); // long strings of hits lose power
   let blocked = !att.unblockable && def.guarding && staEff(def) > 0 && Math.sign(att.x - def.x) === def.face, gbreak = false;
   if (blocked && big && amount > 0 && staEff(def) <= 24) { blocked = false; gbreak = true; } // a heavy hit against a tired guard breaks it
   if (blocked && def.guardAge < .2 && amount > 0) { // a guard raised just in time parries: no damage and the attacker is staggered
-    def.sta = Math.min(100, def.sta + 14); def.ki = Math.min(100, def.ki + 8); att.hitT = Math.max(att.hitT, .5); att.act = null; att.vx = 0; att.kvx = -att.face * 260; sfx('block'); shake = Math.max(shake, 8); freeze = Math.max(freeze, .09);
-    spark(pt.x, pt.y, '#fff8a0', 16); floatText(pt.x, pt.y - 36, 'PARRY!', '#fff8a0'); sfx('parry'); if (def === meF() || att === meF()) buzz(35); if (def === meF()) stats.parry++; return true;
+    def.sta = Math.min(100, def.sta + 14); def.ki = Math.min(100, def.ki + 16); att.hitT = Math.max(att.hitT, .75); att.act = null; att.vx = 0; att.kvx = -att.face * 260; sfx('block'); shake = Math.max(shake, 8); freeze = Math.max(freeze, .09); def.pryT = now + 3; // a longer stagger and more ki, but the parrier's next hit is halved so parry into a big combo cannot snowball
+    spark(pt.x, pt.y, '#fff8a0', 16); floatText(pt.x, pt.y - 36, 'PARRY!', '#fff8a0'); floatText(pt.x, pt.y - 12, 'NEXT HIT -50%', '#fff8a0', 16); sfx('parry'); if (def === meF() || att === meF()) buzz(35); if (def === meF()) stats.parry++; return true;
   }
+  if (pry) att.pryT = 0;
   let d = d0;
   if (gbreak) { d = d0 * .8; def.sta = 0; floatText(pt.x, pt.y - 60, 'GUARD BREAK!', '#ff5a5a', 28); sfx('boom'); shake = Math.max(shake, 12); }
   if (blocked) { d = d0 * .2; def.ki = Math.min(100, def.ki + 2); spend(def, big ? 24 : 9); spark(pt.x, pt.y, '#8cf', 6); sfx('block'); def.x += Math.sign(def.x - att.x) * 10; kickF(def, -.04, -.06, 0, -def.face * 9); }
@@ -1022,7 +1063,7 @@ function damage(att, def, amount, knock, pt, big, ty) {
     def.hitT = gbreak ? .75 : att.launch ? .6 : cHit ? .42 : big ? .45 : .26; def.hitBig = !!big; def.sleepT = Math.max(0, def.sleepT - 1.2); def.act = null; def.under = false; def.fade = 1; def.kvx = knock; def.flash = .12; def.ki = Math.min(100, def.ki + 3);
     const pw = clamp(d0 / (def.maxhp * .05), 0, 1), tc = colsOf(ty || 'normal'); // heavier hits freeze and zoom more
     if (!big) kickF(def, .18 * (.5 + pw), -.13 * (.5 + pw), -def.face * 8 * (.5 + pw), -def.face * 10 * (.5 + pw)); if (big || crit) def.chromaT = .16; if (att.act && att.act.name === 'melee') kickF(att, -.05, .04, 0, att.face * 6);
-    spark(pt.x, pt.y, '#fff', big ? 16 : 10); typeHit(pt.x, pt.y, ty || 'normal', eff > 1 ? 24 : eff < 1 ? 4 : big ? 16 : 9); hitSfx(ty, now - (att.cbT ?? -9) < 1.3 ? att.cbN + 1 : 1); if (eff > 1) sfx('chime'); shake = Math.max(shake, big ? 14 : 6);
+    spark(pt.x, pt.y, '#fff', big ? 16 : 10); typeHit(pt.x, pt.y, ty || 'normal', eff > 1 ? 24 : eff < 1 ? 4 : big ? 16 : 9); hitSfx(ty, now - (att.cbT ?? -9) < 1.3 ? att.cbN + 1 : 1, crit ? 'crit' : big ? 'heavy' : 'light'); if (eff > 1) sfx('chime'); shake = Math.max(shake, big ? 14 : 6);
     freeze = Math.max(freeze, (big ? .07 : .04) + .05 * pw + (eff > 1 ? .03 : 0) + (crit ? .03 : 0)); punch = Math.max(punch, .012 + .04 * pw + (big ? .015 : 0) + (crit ? .025 : 0));
   if (big && att && !att.dead && now - (att.sayAt || -9) > 6 && NETG.vr() < .4) speak(att, .3); // a big hit sometimes earns a taunt
     if (eff > 1) { flashCol = rgbOf(tc[1]); flashT = Math.max(flashT, .07); } else if (eff < 1) puff(pt.x, pt.y, 5, 'rgba(160,170,180,.6)', 50);
@@ -1046,6 +1087,7 @@ function damage(att, def, amount, knock, pt, big, ty) {
     def.kvx *= 1.15 - .3 * (def.kit.wt || 0); // heavy fighters are thrown less far, light ones further
     if (crit) { shake += 6; spark(pt.x, pt.y, '#ffd34d', 18); floatText(pt.x, pt.y - 70, 'CRITICAL!', '#ffd34d'); sfx('crit'); impactT = .08; impX = pt.x - camX; impY = pt.y; }
     if (cHit) { floatText(pt.x, pt.y - 88, 'COUNTER HIT!', '#ff9a3a', 26); freeze = Math.max(freeze, .06); }
+    if (whiffPun) { floatText(pt.x, pt.y - 106, 'WHIFF PUNISH!', '#7dd8ff', 24); freeze = Math.max(freeze, .05); }
     const st = STATUS_ON_HIT[ty];
     if (st && !statusy(def) && Math.random() < st[1] * (big ? 1.5 : 1) * (amount >= 14 ? 1 : .5) * (abil.serene ? 2 : 1) * (def.ability.dust ? .4 : 1)) applyStatus(def, st[0], false, att);
     else if (!big && !gbreak && !def.ability.focus && !att.hazard && Math.random() < .08) { def.hitT = .55; floatText(def.x, GROUND - def.z - def.lift - def.h - 10, 'FLINCH!', '#fff', 22); }
@@ -1351,7 +1393,7 @@ function startAct(f, name) {
     if (A.cost >= 16 && f.cineCool <= 0) { f.cineCool = 5; startCine(f, sp.type, sp.name); }
     moveBanner(f, sp.name, sp.type, sp.icon);
     A.start && A.start(f, aimFoe(f, o, A), f.act); if (!f.isAI && Math.abs(o.x - f.x) > reachOf(A)) floatText(f.x, GROUND - f.h - 14, 'TOO FAR', '#ffb347', 22); f.alertT = .5; f.alertLen = ALERT_LEN[sp.key] || 0; f.alertAim = AIM_KEYS.has(sp.key);
-  } else if (name === 'beam') { if (f.ki < 50 || f.z > 0 || f.cool.beam > 0 || !canSpend(f, k.beam.sta)) return; spend(f, k.beam.sta); f.ki -= 50; f.cool.beam = 7; f.act = { name, t: 0, fired: false, sv: SPV ? SPV.pick(f, 'beam', k.beam.type) : 0 }; sfx('charge'); if (f.act.sv) { const ba = f.act; SPV.snd('bcharge', () => f.act === ba && !ba.fired); } if (!f.noCine) startCine(f, k.beam.type, k.beam.name); f.alertT = .9; f.alertLen = RANGE.ult; f.alertAim = true; }
+  } else if (name === 'beam') { const bc = beamCost(f); if (f.ki < bc || f.z > 0 || f.cool.beam > 0 || !canSpend(f, k.beam.sta)) return; spend(f, k.beam.sta); f.ki -= bc; if (bc < 50) { f.cbUsed = true; floatText(f.x, GROUND - f.z - f.lift - f.h - 46, 'COMEBACK SUPER', '#ffd34d', 22); } f.cool.beam = 7; f.act = { name, t: 0, fired: false, sv: SPV ? SPV.pick(f, 'beam', k.beam.type) : 0 }; sfx('charge'); if (f.act.sv) { const ba = f.act; SPV.snd('bcharge', () => f.act === ba && !ba.fired); } if (!f.noCine) startCine(f, k.beam.type, k.beam.name); f.alertT = .9; f.alertLen = RANGE.ult; f.alertAim = true; }
   if (f.act) VAR.onAct(f, f.act); const ac = f.act; if (ac && (ac.name === 'melee' || ac.name === 'grab' || (ac.name === 'sp' && (CONTACT_SP.has(ac.key) || (TM[ac.key] && TM[ac.key].rush))))) flyIn(f, o);
 }
 const CONTACT_SP = new Set(['combo', 'dash', 'leap', 'spin']);
@@ -1390,7 +1432,7 @@ function drawShock(g, f) { // electric arcs round the body and stars circling ov
 // ---- the AI answers your beam: it starts its own and its charge catches up, so both fire on the same frame and the beams clash
 function aiBeamAnswer(f, o) {
   const a = o.act; if (state !== 'fight' || f.dead || o.dead || !a || a.name !== 'beam' || a.fired || a.t > .85 || (!f.isAI && !demo)) return;
-  if (f.act || f.hitT > 0 || f.sleepT > 0 || f.freezeT > 0 || (f.shockT > 0 && f.shockV === 1) || f.z > 0 || f.cool.beam > 0 || f.ki < 50 || bclash || Math.abs(f.lp - o.lp) > .6 || (practice && dummyMode < 2 && f === E)) return;
+  if (f.act || f.hitT > 0 || f.sleepT > 0 || f.freezeT > 0 || (f.shockT > 0 && f.shockV === 1) || f.z > 0 || f.cool.beam > 0 || f.ki < beamCost(f) || bclash || Math.abs(f.lp - o.lp) > .6 || (practice && dummyMode < 2 && f === E)) return;
   if (a.aiRoll === undefined) { const D = DIFF[selDiff]; a.aiRoll = Math.random() < D.ans ? rnd(D.lag[0], D.lag[1]) : -1; }
   if (a.aiRoll < 0 || a.t < a.aiRoll || !canSpend(f, f.kit.beam.sta)) return;
   a.aiRoll = -1; f.noCine = true; f.face = o.x >= f.x ? 1 : -1; startAct(f, 'beam'); f.noCine = false;
@@ -1435,12 +1477,12 @@ function actTick(f, o, dt) {
       f.vx = f.face * k.melee.lunge; ghost(f); aimLunge(f, o, dt);
       if (!a.hit && inReach(f, o, k.melee.reach)) {
         a.hit = true;
-        if (a.miss) floatText(center(o).x, center(o).y - 30, 'MISS', '#ddd');
+        if (a.miss) { floatText(center(o).x, center(o).y - 30, 'MISS', '#ddd'); sfx('whiff'); }
         else { const L = a.n === 2, S = LIFE && a.n === 3 && o.canJuggle && o.z > 15; f.launch = L; f.slamHit = S; a.landed = damage(f, o, k.melee.dmg * (L ? 1.25 : S ? 1.4 : 1), f.face * (L ? 560 : S ? 140 : 380), center(o), L || S, k.melee.type); f.launch = f.slamHit = false; meleeFx(f, o, k.melee.name, L || S); }
       }
     } else f.vx *= .85;
     if (a.t >= .3 && f.chainQ && a.landed && (a.n < 2 || (LIFE && a.n === 2 && o.canJuggle && o.z > 15)) && staEff(f) >= k.melee.sta * .6) { f.chainQ = false; spend(f, k.melee.sta * .6); a.n++; a.t = .05; a.hit = false; a.landed = false; a.miss = rollMiss(k.melee.acc); } // press melee again to chain; the third hit launches
-    if (a.t >= .5) endAct(f);
+    if (a.t >= .5) { if (!a.landed) { f.whiffT = .3; if (!a.hit) sfx('whiff'); } endAct(f); }
   } else if (a.name === 'grab') { // reach out, carry the foe up (a flyer climbs high with it), then throw it
     const air = isFly(f), dur = air ? .75 : .35;
     if (a.ph === 0) {
@@ -1537,7 +1579,7 @@ function aiInput(f, o, dt) {
     if (spg && f.hp < f.maxhp * .8 && Math.abs(spg.x - f.x) > spg.r * .7 && d > 220 && Math.random() < .75) { a.sx = spg.x; a.t = .3; return inp; } // hurt and the springs are up: go heal
     const reach = f.w * .35 + k.melee.reach, opts = [], ew = ty => clamp(1 + (effect(ty, o.kit.types) - 1) * .7, .35, 2.2);
     const inLane = Math.abs(f.lp - o.lp) < .6;
-    if (f.ki >= 50 && f.sta >= k.beam.sta && f.cool.beam <= 0 && d > 150 && d <= RANGE.ult - 60 && inLane && Math.random() < ultP(o, Df.ult)) { a.pulse = 'beam'; a.t = 2.2; return inp; }
+    if (f.ki >= beamCost(f) && f.sta >= k.beam.sta && f.cool.beam <= 0 && d > 150 && d <= RANGE.ult - 60 && inLane && Math.random() < ultP(o, Df.ult)) { a.pulse = 'beam'; a.t = 2.2; return inp; }
     if (d < reach + 20 && f.sta >= k.melee.sta && inLane) opts.push(['melee', 3 * ew(k.melee.type)]);
     if (d < reach + 10 && inLane && o.guarding && f.sta >= 14) opts.push(['grab', 4]);
     if (isFly(f) && d < 320 && inLane && f.sta >= 14 && !o.dead) opts.push(['grab', 2.5]);
@@ -1588,7 +1630,7 @@ function updateFighter(f, o, inp, dt) {
   f.flash = Math.max(0, f.flash - dt); if (f.chromaT > 0) f.chromaT -= dt; f.inv = Math.max(0, f.inv - dt); f.guarding = false; f.charging = false; f.landT = Math.max(0, f.landT - dt); f.sqT = Math.max(0, f.sqT - dt);
   f.buffT = Math.max(0, f.buffT - dt); f.slowT = Math.max(0, f.slowT - dt); f.shieldT = Math.max(0, f.shieldT - dt); f.counterT = Math.max(0, f.counterT - dt); f.debT = Math.max(0, f.debT - dt); f.mult = f.buffT > 0 ? 1.25 : 1; statusFx(f, dt);
   f.statImm = Math.max(0, (f.statImm || 0) - dt); if (f.sleepT > 0 || f.freezeT > 0) f.hadLock = true; else if (f.hadLock) { f.hadLock = false; f.statImm = 2.2; } // after a sleep or freeze wears off the fighter cannot be locked down again for a moment
-  f.warnT = Math.max(0, f.warnT - dt); f.dashCool = Math.max(0, f.dashCool - dt); f.cineCool = Math.max(0, f.cineCool - dt); f.staDelay -= dt; f.laneCool = Math.max(0, f.laneCool - dt); f.alertT = Math.max(0, f.alertT - dt);
+  f.warnT = Math.max(0, f.warnT - dt); f.dashCool = Math.max(0, f.dashCool - dt); f.cineCool = Math.max(0, f.cineCool - dt); f.staDelay -= dt; f.laneCool = Math.max(0, f.laneCool - dt); f.alertT = Math.max(0, f.alertT - dt); f.whiffT = Math.max(0, (f.whiffT || 0) - dt);
   f.lp += (f.lane - f.lp) * Math.min(1, dt * 8 * (f.laneRate || 1));
   if (f.gPrev) f.staDelay = Math.max(f.staDelay, .5); // holding guard pauses stamina regeneration
   if (f.staDelay <= 0 && !f.dead) f.sta = Math.min(100, f.sta + (f.act ? 4.5 : 14) * (f.buffT > 0 ? 1.4 : 1) * (f.ability.regen ? 1.2 : 1) * (1.1 - .2 * (f.kit.wt || 0)) * LV_MUL[f.stored] * GM.sta * dt);
@@ -1628,7 +1670,7 @@ function updateFighter(f, o, inp, dt) {
       if (inp.upHold) { f.uHold = (f.uHold || 0) + dt; if (f.uHold > .35 && f.alt < maxAlt() && staEff(f) >= 3) { f.alt++; f.uHold = 0; spend(f, 3); } } else f.uHold = 0;
     }
     let dir = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
-    if (ground && inp.guard) { duckNow = !!inp.down && !isFly(f); f.guarding = true; dir = 0; f.guardAge = f.gPrev ? f.guardAge + dt : 0; }
+    if (ground && inp.guard && f.whiffT <= 0) { duckNow = !!inp.down && !isFly(f); f.guarding = true; dir = 0; f.guardAge = f.gPrev ? f.guardAge + dt : 0; }
     else if (ground && inp.charge) {
       f.charging = true; dir = 0; f.ki = Math.min(100, f.ki + 10 * dt * GM.ki);
       if (f.ki >= 100 && f.buffT <= 0) { f.buffT = 14; f.ki = 35; floatText(f.x, GROUND - f.h - 10, 'POWER UP!', '#ffd34d'); startCine(f, f.kit.types[0], 'Power Up'); }
@@ -1639,13 +1681,13 @@ function updateFighter(f, o, inp, dt) {
     if (f.isAI || demo) f.face = o.x >= f.x ? 1 : -1;
     else if (dir) { f.face = dir; f.idleT = 0; } else { f.idleT += dt; if (f.idleT > .35) f.face = o.x >= f.x ? 1 : -1; }
     if (inp.dash && o.ability.trap && ground && !f.guarding && f.dashCool <= 0) { f.dashCool = .8; floatText(f.x, GROUND - f.z - f.lift - f.h - 12, 'TRAPPED!', '#ffb347', 22); inp = { ...inp, dash: false }; }
-    if (inp.dash && ground && !f.guarding && f.dashCool <= 0 && canSpend(f, f.ability.gale ? DASH_STA / 2 : DASH_STA)) { spend(f, f.ability.gale ? DASH_STA / 2 : DASH_STA); f.dashCool = .6; f.act = { name: 'dash', t: 0, dir: dir || f.face }; sfx('whip'); }
+    if (inp.dash && ground && !f.guarding && f.dashCool <= 0 && canSpend(f, f.ability.gale ? DASH_STA / 2 : DASH_STA)) { spend(f, f.ability.gale ? DASH_STA / 2 : DASH_STA); f.dashCool = .6; f.act = { name: 'dash', t: 0, dir: dir || f.face }; sfx('dash'); }
     else if (inp.up && ground && !f.guarding && staEff(f) >= 6) { if (f.hover) { if (!f.air) { f.air = true; f.alt = 0; spend(f, 4); puff(f.x, GROUND, 10, 'rgba(235,235,225,.5)', 110); sfx('whip'); } else if (f.alt < maxAlt()) { f.alt++; spend(f, 4); puff(f.x, GROUND, 4, 'rgba(235,235,225,.4)', 80); } } else { spend(f, 6); f.vz = 790; } }
     if ((inp.laneBack || inp.laneFront) && ground && !f.guarding && f.laneCool <= 0) { // step into the background or foreground lane to dodge
       const nl = clamp(f.lane + (inp.laneFront ? 1 : -1), -1, 1);
       if (nl !== f.lane) { const ev = evadeStats(f); f.lane = nl; f.laneCool = ev.cool; f.laneRate = ev.rate; f.inv = Math.max(f.inv, ev.win); ghost(f); puff(f.x, GROUND + laneY(f), 4, 'rgba(230,200,150,.5)', 50); sfx('whip'); }
     }
-    if (!f.guarding) {
+    if (!f.guarding && f.whiffT <= 0) {
       if (inp.melee) startAct(f, 'melee'); else if (inp.special) startAct(f, 'special'); else if (inp.special2) startAct(f, 'special2'); else if (inp.special3) startAct(f, 'special3'); else if (inp.ranged) startAct(f, 'ranged'); else if (inp.beam) startAct(f, 'beam'); else if (inp.grab) startAct(f, 'grab');
     }
   }
@@ -2704,16 +2746,16 @@ function hud() {
   for (const [f, id] of [[P, 'A'], [E, 'B']]) { stx('sp' + id, Math.round(f.sta) + '%'); const e = hE('sp' + id), cl = 'spct' + (f.sta < 25 ? ' lo' : f.sta < 50 ? ' mid' : ''); if (e.className !== cl) e.className = cl; // stamina badge colour and the banked-level pips
     if (f._lv !== f.stored) { f._lv = f.stored; [...hE('lv' + id).children].forEach((p, k) => p.classList.toggle('on', k < f.stored)); } }
   $('staA').parentNode.classList.toggle('warn', P.warnT > 0); $('staB').parentNode.classList.toggle('warn', E.warnT > 0);
-  for (const k in btnCost) { const [kind, c] = btnCost[k]; btnEl[k] && btnEl[k].classList.toggle('dim', (kind === 'ki' ? M.ki : staEff(M)) < c || (k === 'beam' && staEff(M) < M.kit.beam.sta)); }
+  for (const k in btnCost) { const [kind, c] = btnCost[k]; btnEl[k] && btnEl[k].classList.toggle('dim', (kind === 'ki' ? M.ki : staEff(M)) < (k === 'beam' ? beamCost(M) : c) || (k === 'beam' && staEff(M) < M.kit.beam.sta)); }
   stx('timer', practice ? '∞' : String(Math.max(0, Math.ceil(matchTime))));
   if (practice) { inputLog = inputLog.filter(x => now - x.t < 3).slice(-9); $('inlog').innerHTML = inputLog.map(x => `<b>${INLABEL[x.k] || x.k}</b>`).join(''); }
   const sp = M.specs, cdv = { leaf: M.cool.ranged / M.kit.ranged.cool, vine: sp[0] ? M.cool.s0 / ARCH[sp[0].key].cool : 0, special2: sp[1] ? M.cool.s1 / ARCH[sp[1].key].cool : 0, special3: sp[2] ? M.cool.s2 / ARCH[sp[2].key].cool : 0, dash: M.dashCool / .6, beam: M.cool.beam / 7 };
   for (const k in cdv) { const v = Math.round(clamp(cdv[k], 0, 1) * 25) * 4; if (btnEl[k] && btnEl[k]._cd !== v) { btnEl[k]._cd = v; btnEl[k].style.setProperty('--cd', v); } }
   const cdsec = { leaf: M.cool.ranged, vine: M.cool.s0, special2: M.cool.s1, special3: M.cool.s2, dash: M.dashCool, beam: M.cool.beam };
   for (const k in cdsec) { const s = cdsec[k] > .05 ? cdsec[k].toFixed(1) : ''; if (btnEl[k] && btnEl[k]._cs !== s) { btnEl[k]._cs = s; btnEl[k].dataset.cd = s; } }
-  if (btnEl.beam) btnEl.beam.classList.toggle('rdy', M.ki >= 50 && staEff(M) >= M.kit.beam.sta && !M.dead);
+  if (btnEl.beam) btnEl.beam.classList.toggle('rdy', M.ki >= beamCost(M) && staEff(M) >= M.kit.beam.sta && !M.dead);
   for (const [f, id] of [[P, 'A'], [E, 'B']]) { // pulse the bars when the beam is ready or stamina is nearly out
-    $('ki' + id).classList.toggle('rdy', f.ki >= 50); $('hp' + id).parentNode.classList.toggle('lowhp', f.hp < f.maxhp * .25 && !f.dead); $('kib' + id).parentNode.classList.toggle('rdy', f.ki >= 50); $('sta' + id).parentNode.classList.toggle('low', f.sta < 20);
+    $('ki' + id).classList.toggle('rdy', f.ki >= beamCost(f)); $('hp' + id).parentNode.classList.toggle('lowhp', f.hp < f.maxhp * .25 && !f.dead); $('kib' + id).parentNode.classList.toggle('rdy', f.ki >= 50); $('sta' + id).parentNode.classList.toggle('low', f.sta < 20);
     const el = $('cb' + id), on = f.cbN >= 2 && now - f.cbT < 1.3 && state !== 'over'; // combo counter
     if (on) { if (f.cbKey !== f.cbN) { f.cbKey = f.cbN; el.innerHTML = `<b>${f.cbN}</b><i>HITS</i><span>${Math.round(f.cbD)} DMG  ${f.cbN >= 8 ? 'UNREAL!' : f.cbN >= 6 ? 'BRUTAL!' : f.cbN >= 4 ? 'GREAT!' : 'NICE'}</span>`; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } } else f.cbKey = 0;
     el.classList.toggle('on', on);
@@ -2808,7 +2850,7 @@ function step(rdt) { // one slice of game time; online it runs at a fixed rate o
     if (freeze > 0) freeze -= dt;
     else {
       if (state === 'fight') {
-        matchTime -= dt; stats.t = (stats.t || 0) + dt; if (practice) { matchTime = 99; if (E.hp < E.maxhp * .3) E.hp = E.maxhp; if (P.hp < P.maxhp * .3) P.hp = P.maxhp; }
+        matchTime -= dt; stats.t = (stats.t || 0) + dt; if (trialRun) trialHudTick(); if (practice) { matchTime = 99; if (E.hp < E.maxhp * .3) E.hp = E.maxhp; if (P.hp < P.maxhp * .3) P.hp = P.maxhp; }
         if (lab) { P.sta = 100; P.ki = 100; P.staDelay = 0; } // practise moves: infinite stamina and ki
         if (!lab) { aiBeamAnswer(E, P); if (demo) aiBeamAnswer(P, E); }
         const iP = NETG.on ? NETG.inP : demo ? aiInput(P, E, dt) : playerInput(), iE = NETG.on ? NETG.inE : aiInput(E, P, dt);
@@ -2846,7 +2888,7 @@ function fillResult(me, win, ratio, grade, pts) { // the details panel on the re
   el.innerHTML = split + '<div class="osec">MOVES USED</div>' + bar(mc.P || z, nm(me.p.name).toUpperCase()) + bar(mc.E || z, nm(foe.p.name).toUpperCase()) + (chips.length ? `<div class="ocs">${chips.join('')}</div>` : '') + (!win && !NETG.on ? `<div class="otip">Tip: ${resultTip(me, foe)}</div>` : '');
 }
 function endMatch() { VAR.matchEnd();
-  state = 'over'; const me = meF(), win = winner === me; jingle(win);
+  state = 'over'; const me = meF(), win = winner === me; jingle(win); if (trialRun) { trialResult(me); return; }
   $('winImg').src = spriteUrl(winner.p); $('over').classList.toggle('lose', !win && !demo);
   $('winStars').innerHTML = Array.from({ length: 26 }, (_, i) => { const a = i / 26 * 6.283, r = 70 + (i % 3) * 22; return `<i style="left:${95 + Math.cos(a) * r}px;top:${95 + Math.sin(a) * r}px;animation-delay:${(i * .09).toFixed(2)}s;--s:${(.6 + (i % 4) * .22).toFixed(2)}"></i>`; }).join('');
   $('overT').textContent = demo ? nm(winner.p.name).toUpperCase() + ' WINS' : win ? 'YOU WIN!' : 'YOU LOSE'; $('overT').style.color = win || demo ? '#ffd34d' : '#ff6a6a';
@@ -2858,11 +2900,31 @@ function endMatch() { VAR.matchEnd();
   const tile = (v, l, c) => `<div class="os ${c}"><b>${v}</b><small>${l}</small></div>`;
   $('ostats').innerHTML = tile(Math.round(stats.dealt), 'DAMAGE DEALT', 'g') + tile(Math.round(stats.taken), 'DAMAGE TAKEN', 'r') + tile(stats.combo, 'BEST COMBO', 'o') + tile(stats.parry, 'PARRIES', 'c') + (demo ? '' : tile(fmtT(stats.t || 0), 'FIGHT TIME', '') + tile(hpPct + '%', 'HP LEFT', hpPct >= 50 ? 'g' : hpPct >= 20 ? 'o' : 'r'));
   $('ovGrade').innerHTML = `<div class="gr g${grade}">${grade}</div><div class="gt"><b>RATING</b><small>${ratio >= 99 ? '99+' : ratio.toFixed(1)}\u00d7 damage ratio${need ? `<br>${need[0]} at \u00d7${need[1]}` : ''}</small></div>` + (rw ? `<div class="gp"><b>${rw.pts ? '+' + rw.pts : '0'}</b><small>POINTS \u00b7 ${rw.parts.join(' \u00b7 ')}</small>${rw.goal ? `<span class="gn">NEXT: ${rw.goal.name.toUpperCase()} \u00b7 ${Math.min(rw.goal.have, rw.goal.cost)}/${rw.goal.cost}</span><span class="gbar"><u style="width:${Math.min(100, rw.goal.have / rw.goal.cost * 100)}%"></u></span>` : ''}</div>` : '');
-  fillResult(me, win, ratio, grade, pts);
+  fillResult(me, win, ratio, grade, pts); if (rw && rw.m) $('oinfo').insertAdjacentHTML('afterbegin', PROG.chip(rw.m));
   if (tourOn) tourEnd(win); else { $('againBtn').textContent = demo ? 'WATCH AGAIN' : 'REMATCH'; $('menuBtn').style.display = ''; }
   $('over').classList.add('on');
 }
 
+// ---------------------------------------------------------------- evolution trials (see unlock.js): your Pokémon against the one you want, 45 s, one random goal that does not need a win
+function trialRestore() { if (!trialRun) return; if (trialSaved) { bestOf = trialSaved.bo; selDiff = trialSaved.diff; } trialRun = trialSaved = null; $('trialHud').style.display = 'none'; $('restartBtn').style.display = ''; $('menuBtn').textContent = 'MENU'; $('againBtn').disabled = false; }
+function startTrial(target, you, goal) {
+  trialRun = { target, you, goal, ok: false }; trialSaved = { bo: bestOf, diff: selDiff }; bestOf = 1; selDiff = 'Normal'; selYou = you; selRival = target;
+  themeIdx = Math.floor(Math.random() * THEMES.length); setTheme(THEMES[themeIdx]); audio(); startMatch({ trial: true });
+}
+const trialNow = () => { const me = meF(), mc = (stats.mc && stats.mc.P) || { melee: 0, ranged: 0, special: 0 }; return { alive: me.hp > 0, t: stats.t || 0, dealt: stats.dealt || 0, taken: stats.taken || 0, foeMax: other(me).maxhp, hp: Math.round(Math.max(0, me.hp) / me.maxhp * 100), mc }; };
+let trialHudTxt = '';
+function trialHudTick() { const h = $('trialHud'), tx = `<b>${PROG.goalName(trialRun.goal).toUpperCase()}</b>${PROG.trialHud(trialRun.goal, trialNow())}`; h.style.display = 'block'; if (tx !== trialHudTxt) { trialHudTxt = tx; h.innerHTML = tx; } }
+function trialAgain() { const t = trialRun.target; trialRestore(); PROG.openTo(t); PROG.trialOpen(t); }
+function trialResult(me) {
+  const run = trialRun, r = trialNow(), ok = PROG.trialEval(run.goal, r), g = PROG.GOALS[run.goal]; run.ok = ok; $('trialHud').style.display = 'none'; if (ok) PROG.trialPass(run.target);
+  $('over').classList.toggle('lose', !ok); $('winImg').src = spriteUrl(dexById(run.you)); $('winStars').innerHTML = '';
+  $('overT').textContent = ok ? 'TRIAL PASSED' : 'TRIAL FAILED'; $('overT').style.color = ok ? '#7dff9a' : '#ff8a8a';
+  $('overS').textContent = ok ? `${nm(dexById(run.target).name)} can now be unlocked with points.` : `Goal missed: ${g.n}. Another attempt costs ${PROG.TRIAL_FEE} points and draws a new goal.`;
+  const gmH = `<div class="gm${ok ? ' up' : ''}"><span class="rsMedal l${ok ? 3 : 0}">${PROG.gi(g.ic)}</span><div><b>${g.n.toUpperCase()}</b><small>${ok ? 'GOAL MET' : 'GOAL MISSED'} \u00b7 ${PROG.trialHud(run.goal, r)}</small></div></div>`; $('ovGrade').innerHTML = '';
+  const tile = (v, l, c) => `<div class="os ${c}"><b>${v}</b><small>${l}</small></div>`; $('ostats').innerHTML = tile(Math.round(r.dealt), 'DAMAGE DEALT', 'g') + tile(Math.round(r.taken), 'DAMAGE TAKEN', 'r') + tile(fmtT(r.t), 'FIGHT TIME', '') + tile(r.hp + '%', 'HP LEFT', r.hp >= 50 ? 'g' : r.hp >= 20 ? 'o' : 'r'); $('oinfo').innerHTML = gmH;
+  $('againBtn').textContent = ok ? 'TO RESEARCH' : 'TRY AGAIN \u00b7 ' + PROG.TRIAL_FEE; $('againBtn').disabled = !ok && PROG.points < PROG.TRIAL_FEE; $('menuBtn').textContent = 'RESEARCH'; $('menuBtn').style.display = '';
+  $('over').classList.add('on');
+}
 // ---------------------------------------------------------------- input and menus
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
@@ -2920,18 +2982,23 @@ function setWeather(id, dur) {
   el.innerHTML = ico(weather.icon) + weather.name + `<small>${weather.up.map(t => t.toUpperCase()).join('/')} +20%</small>`; el.style.setProperty('--c', weather.col); el.classList.add('on'); sfx('charge');
 }
 const inWin = (w, t) => w.some(([a, b]) => t >= a && t < b);
+// Damage follows the drawn effect (measured by rendering every move): TM_CEIL is how high a floor or area effect reaches in mockup px (a foe held higher than that, plus a margin, is missed);
+// BEAM_AIM lists the level beams, which are drawn tilted along the line to the foe so a flying foe is hit by a beam that points at it. Moves that follow the foe's height, rush at it or fill the screen are left alone.
+const TM_CEIL = {anvildrop:31,auraburst:43,blackice:12,bladewhirl:99,blazecyclone:93,boomeranggale:68,boulderpunt:68,bulldoze:24,chromebladefan:68,coffindrop:68,confetticannon:56,crystalspires:43,cyclonewings:93,draconicgaze:99,dragonhelix:43,earthquake:12,eclipse:99,electricfield:8,eruption:49,faultline:24,flamewall:43,floodfloor:12,fossilcage:56,frenzyplant:56,frostbreath:81,frostnova:12,galefront:87,geargrinder:31,gemvolley:68,giantbloom:68,glacierprison:74,grassknot:43,gravitycrush:74,halocrush:93,hauntingshade:49,hiveswarmwall:68,hurricane:81,hypervoice:56,lavaplume:37,pillarmarch:68,pistonbarrage:56,quicksandmaw:12,rocktomb:31,sandstorm:99,sandtomb:68,scalestorm:62,shadowchains:68,shadowpit:24,silverwind:49,sinkhole:43,sludgetide:31,snowballroll:43,spectralhands:24,sporeburst:56,spotlightslam:87,stealthrock:18,stickyweb:8,telekinesisslam:56,thorncage:68,tidalcrash:49,titanstomp:31,torrentgeyser:81,toxiccauldron:87,toxicspikefield:18,twisterpincer:93,updraft:93,vinelash:56,vinewallslam:62,waterfall:93,whirlpool:43};
+const BEAM_AIM = new Set(['flashcannon','thunderwave','snarl','thunderspear','silkreel','aqualance','staticchain','snowsquall','chiwavebarrage','dragonbreath']);
 function tmStart(f, foe, a, c) {
   const S = clamp(f.h / 62, 1.4, 3), tc = center(foe), lift = f.z + f.lift;
   a.c = c; a.S = S; a.x0 = f.x; a.gy = GROUND + laneY(f); a.tx = foe.x + (a.miss ? (Math.random() < .5 ? -1 : 1) * rnd(230, 300) : 0); a.ty = tc.y; a.done = {}; a.err = lockKind(c.key) ? aimErr(f, foe, a, .8) : 0; a.lk = {};
   const nv = typeof TFX !== 'undefined' && TFX.vars ? TFX.vars(c.key) : 0; let v = 0; // each cast shows the original look or one of its variations, never the same one twice in a row
   if (nv) { const lv = f.lastV = f.lastV || {}, opts = []; for (let k = 0; k <= nv; k++) if (k !== lv[c.key]) opts.push(k); v = window.__forceVar !== undefined ? Math.min(nv, window.__forceVar) : opts[Math.floor(Math.random() * opts.length)]; lv[c.key] = v; }
   a.v = v; a.vk = v ? TFX.varKey(c.key, v) : ''; a.to = c.h.length ? c.h[0][0] : 0;
-  const inst = { c, f, age: 0, x0: f.x, gy: a.gy, lift, S, dir: f.face, tx: a.tx, ty: tc.y, end: 2.7 / c.ts + (c.hold || 0), v, to: a.to, miss: !!a.miss }; tfx.push(inst);
-  if (c.z) for (const [from, to, r, dmg, st, p, ev] of c.z) tzones.push({ owner: f, x: p === 'G' ? 0 : lerp(f.x, a.tx, p === undefined ? 1 : p), glob: p === 'G', r, dmg, st, age: 0, from: from / c.ts, to: to / c.ts, every: ev || .5, acc: 0, ty: c.type });
+  const inst = { c, f, a, ax: a.tx, locked: 0, age: 0, x0: f.x, gy: a.gy, lift, S, dir: f.face, tx: a.tx, ty: tc.y, end: 2.7 / c.ts + (c.hold || 0), v, to: a.to, miss: !!a.miss }; tfx.push(inst);
+  if (c.z) for (const [from, to, r, dmg, st, p, ev] of c.z) tzones.push({ owner: f, x: p === 'G' ? 0 : lerp(f.x, a.tx, p === undefined ? 1 : p), glob: p === 'G', r, dmg, st, age: 0, from: from / c.ts, to: to / c.ts, every: ev || .5, acc: 0, ty: c.type, ce: TM_CEIL[c.key] === undefined ? 1e9 : TM_CEIL[c.key] * S + 30 });
   sfx(c.sfx || 'charge');
 }
 function tmHit(f, foe, a, c, h, hi) {
   const [, dmg, r, kb, big, st, p = 1, o = {}] = h; if (foe.dead) return;
+  const ce = TM_CEIL[c.key]; if (ce !== undefined && !o.self && dmg > 0 && foe.z + foe.lift > ce * a.S + 30) { if (o.live) a.mk = null; if (!a.dodged) { a.dodged = 1; floatText(foe.x, GROUND - foe.z - foe.lift - foe.h - 10, 'DODGED', '#9fe8ff'); } return; } // a floor effect cannot reach a foe held above it
   const tc = center(foe); let x, y;
   if (o.self) { x = f.x; y = center(f).y; }
   else if (o.live) { if (a.miss) { if (!a.said) { a.said = 1; floatText(tc.x, tc.y - 30, 'MISS', '#ddd'); } return; } x = a.lk && a.lk[hi] ? a.lk[hi].x + a.err : tc.x; y = tc.y; }
@@ -2985,11 +3052,11 @@ function tmTick(f, foe, a, dt, c) {
 }
 function tmWorld(dt) {
   wxClock += dt; if (weather && weather.until && wxClock >= weather.until) { weather = weatherBase; const el = $('wx'); if (weather) { el.innerHTML = ico(weather.icon) + weather.name + `<small>${weather.up.map(t => t.toUpperCase()).join('/')} +20%</small>`; el.style.setProperty('--c', weather.col); } else el.classList.remove('on'); }
-  for (const i of tfx) i.age += dt; tfx = tfx.filter(i => i.age < i.end);
+  for (const i of tfx) { i.age += dt; if (i.a.mk && !i.miss) { i.locked = 1; i.ax += (i.a.mk.x - i.ax) * Math.min(1, dt * 12); } } tfx = tfx.filter(i => i.age < i.end); // an aimed move draws at its target marker, which already includes the aim error
   for (const [f, c] of copies) { c.t -= dt; if (c.t <= 0 || f.dead || state !== 'fight') copies.delete(f); }
   for (const z of tzones) {
     z.age += dt; if (z.age < z.from || z.age > z.to) continue; z.acc += dt; if (z.acc < z.every) continue; z.acc = 0;
-    const foe = other(z.owner); if (foe.dead || state !== 'fight' || foe.inv > 0) continue; const b = body(foe);
+    const foe = other(z.owner); if (foe.dead || state !== 'fight' || foe.inv > 0 || foe.z + foe.lift > z.ce) continue; const b = body(foe);
     if (z.glob || circleRect(z.x, GROUND - 40, z.r, b)) {
       if (z.dmg) { const d = Math.round(D(z.owner, z.dmg) * DMG_SCALE * GM.dmg * (foe.shieldT > 0 ? .5 : 1)); foe.hp -= d; floatText(foe.x, GROUND - foe.z - foe.lift - foe.h - 6, String(d), colsOf(z.ty)[1], 20); if (z.owner === meF()) stats.dealt += d; if (foe.hp <= 0) { foe.hp = 0; ko(foe, z.owner); } }
       if (z.st && !z.stDone) { z.stDone = 1; applyStatus(foe, z.st, true, z.owner); }
@@ -3000,10 +3067,14 @@ function tmWorld(dt) {
 function tmDraw(layer, g) {
   for (const i of tfx) {
     const c = i.c; let mt = i.age * c.ts; if (c.loop && mt > c.loop[1]) mt = c.loop[0] + (mt - c.loop[0]) % (c.loop[1] - c.loop[0]);
-    let tx = i.tx, ty = i.ty; if (i.v && !i.miss) { const o = other(i.f); tx = o.x; ty = center(o).y; } // a variation follows the foe live
+    let tx = i.ax, ty = i.ty; if (!i.miss) { const o = other(i.f); if (i.v && !i.locked) tx = o.x; if (i.v || i.locked) ty = center(o).y; } // before the lock a variation follows the foe; once locked everything draws at the marker, at the foe's height
+    let tilt = 0, mx = 0, my = 0; // a beam is drawn along the line to the foe, so it angles up or down when the foe is above or below
+    if (BEAM_AIM.has(c.key)) { const fo = i.miss ? null : other(i.f), fx = !fo ? i.tx : i.locked ? i.ax : fo.x, fy = fo ? center(fo).y : i.ty; mx = i.x0 + i.dir * 30 * i.S; my = i.gy - i.lift - 34 * i.S; const ax = (fx - mx) * i.dir, ay = fy - my; if (ax > 60) { tilt = clamp(Math.atan2(ay, ax), -1.1, 1.1); tx = i.x0 + i.dir * (30 * i.S + Math.hypot(ax, ay)); ty = my; } }
     const FXM = typeof SIGFX !== 'undefined' && SIGFX.has(c.key) ? SIGFX : typeof MOREFX !== 'undefined' && MOREFX.has(c.key) ? MOREFX : null;
-    if (FXM) { const fo = other(i.f); FXM.move(layer, c.key, g, mt, { x: i.x0, gy: i.gy, dir: i.dir, S: i.S, dx: (i.f.x - i.x0) * i.dir / i.S, cdy: (i.f.z + i.f.lift - i.lift) / i.S, lift: i.lift, tx: i.tx, ty: i.ty, fdx: (fo.x - i.tx) * i.dir / i.S, fdy: -(fo.z + fo.lift) / i.S, img: i.f.vimg, imgW: i.f.w / i.S, imgH: i.f.h / i.S, fimg: fo.vimg, fimgW: fo.w / i.S, fimgH: fo.h / i.S }); continue; }
-    TFX.move(layer, c.key, g, mt, { x: i.x0, gy: i.gy, dir: i.dir, S: i.S, dx: (i.f.x - i.x0) * i.dir / i.S, lift: i.lift, tx, ty, v: i.v, to: i.to, img: i.f.vimg, imgW: i.f.w / i.S, imgH: i.f.h / i.S });
+    if (tilt) { g.save(); g.translate(mx, my); g.rotate(i.dir * tilt); g.translate(-mx, -my); }
+    if (FXM) { const fo = other(i.f); FXM.move(layer, c.key, g, mt, { x: i.x0, gy: i.gy, dir: i.dir, S: i.S, dx: (i.f.x - i.x0) * i.dir / i.S, cdy: (i.f.z + i.f.lift - i.lift) / i.S, lift: i.lift, tx, ty, fdx: tilt ? 0 : (fo.x - i.tx) * i.dir / i.S, fdy: tilt ? 0 : -(fo.z + fo.lift) / i.S, img: i.f.vimg, imgW: i.f.w / i.S, imgH: i.f.h / i.S, fimg: fo.vimg, fimgW: fo.w / i.S, fimgH: fo.h / i.S }); }
+    else TFX.move(layer, c.key, g, mt, { x: i.x0, gy: i.gy, dir: i.dir, S: i.S, dx: (i.f.x - i.x0) * i.dir / i.S, lift: i.lift, tx, ty, v: i.v, to: i.to, img: i.f.vimg, imgW: i.f.w / i.S, imgH: i.f.h / i.S });
+    if (tilt) g.restore();
   }
 }
 const tmClear = () => { tfx = []; tzones = []; copies.clear(); };
@@ -3340,8 +3411,9 @@ const copyHide = () => { for (const [f] of copies) if (!f.dead) { f.el.style.opa
 
 function statRows(p) { const mx = { hp: 255, atk: 190, spa: 194, spe: 160 }; return [['HP', 'hp'], ['ATK', 'atk'], ['SPA', 'spa'], ['SPE', 'spe']].map(([l, k]) => `<div class="srow"><span>${l}</span><i><b style="width:${Math.min(100, p[k] / mx[k] * 100)}%;background:${STAT_COL[k]}"></b></i><em>${p[k]}</em></div>`).join(''); }
 const moveIcons = (k, specs) => [`<div class="mi" title="${k.melee.name}">${ico(k.melee.icon)}</div>`, `<div class="mi" title="${k.ranged.name}">${ico(k.ranged.icon)}</div>`, ...specs.map(s => `<div class="mi" title="${s.name}">${ico(s.icon)}</div>`), `<div class="mi ult" title="${k.beam.name}">${ico(k.beam.icon)}</div>`].join('');
-const freeSet = kit => kit.freeIdx || (kit.freeIdx = (() => { const set = new Set(defaultSpecIndices(kit)); for (let i = 0; i < kit.pool.length && set.size < PROG.FREE_MOVES; i++) set.add(i); return set; })()); // the three default specials plus the next one in the list are free
-const moveOwned = (p, s, i) => freeSet(buildKit(p)).has(i) || NETG.on || NETG.lobby || demo || q.has('preview') || PROG.hasMove(p.id, s.name); // the rest of a Pokémon's specials are bought (unlock.js)
+const freeSets = kit => kit.freeSets || (kit.freeSets = (() => { const first = new Set(defaultSpecIndices(kit)), plain = new Set(), sig = new Set(); for (let i = 0; i < kit.pool.length && first.size < PROG.FREE_MOVES; i++) first.add(i); for (const i of first) (kit.pool[i].sig ? sig : plain).add(i); for (let i = 0; i < kit.pool.length && plain.size < PROG.FREE_MOVES; i++) if (!kit.pool[i].sig) plain.add(i); return { plain, sig }; })()); // four plain specials are free; a signature one in the first four is free once the Pokémon is Adept
+const moveOwned = (p, s, i) => NETG.on || NETG.lobby || demo || q.has('preview') || PROG.ua || (s.sig ? PROG.mLv(p.id) >= 2 && (freeSets(buildKit(p)).sig.has(i) || PROG.hasMove(p.id, s.name)) : freeSets(buildKit(p)).plain.has(i) || PROG.hasMove(p.id, s.name)); // the rest are bought (unlock.js)
+function ownedDefault(p, kit) { const ok = i => moveOwned(p, kit.pool[i], i), out = defaultSpecIndices(kit).filter(ok); for (let i = 0; i < kit.pool.length && out.length < Math.min(3, kit.pool.length); i++) if (!out.includes(i) && ok(i)) out.push(i); return out; }
 const owns = id => NETG.on || NETG.lobby || demo || q.has('preview') || PROG.owns(id); // online, watching and the move preview use every Pokémon; offline single player uses the research tree (unlock.js)
 function refreshMenu() {
   if (!owns(selYou)) selYou = PROG.firstOwned() || selYou;
@@ -3350,7 +3422,7 @@ function refreshMenu() {
   for (const [slot, id, isAI] of [['You', selYou, false], ['Rival', selRival, true]]) {
     const p = dexById(id), k = buildKit(p);
     $('s' + slot + 'Img').src = spriteUrl(p); $('slot' + slot).style.setProperty('--tc', TYPE_HEX[p.types[0]]);
-    $('s' + slot + 'Name').innerHTML = `<small>#${String(id).padStart(3, '0')}</small>${nm(p.name)}`; $('s' + slot + 'Types').innerHTML = tags(p.types); $('s' + slot + 'Stats').innerHTML = statRows(p);
+    $('s' + slot + 'Name').innerHTML = `<small>#${String(id).padStart(3, '0')}</small>${nm(p.name)}${slot === 'You' && owns(id) ? PROG.mini(id, true) : ''}`; $('s' + slot + 'Types').innerHTML = tags(p.types); $('s' + slot + 'Stats').innerHTML = statRows(p);
     $('s' + slot + 'Moves').innerHTML = moveIcons(k, specsFor(p, isAI));
   }
   const ya = dexById(selYou), yb = dexById(selRival); $('menu').style.setProperty('--a', TYPE_HEX[ya.types[0]] || '#3a4a7a'); $('menu').style.setProperty('--b', TYPE_HEX[yb.types[0]] || '#3a4a7a'); $('mBg').style.backgroundImage = menuBgUrl();
@@ -3366,22 +3438,25 @@ function fitSprite(im) { // whole-number pixel scaling so small Pok\u00e9mon fil
 }
 function openMoves(pid = selYou, onDone) { // onDone: continue a flow (the tournament) once the moves are confirmed
   const p = dexById(pid), k = buildKit(p), need = Math.min(3, k.pool.length), tc = TYPE_HEX[p.types[0]] || '#3a4a7a', owned = i => moveOwned(p, k.pool[i], i);
-  let sel = loadouts[p.id] && loadouts[p.id].length === need && loadouts[p.id].every(owned) ? [...loadouts[p.id]] : defaultSpecIndices(k), focus = -1;
+  let sel = loadouts[p.id] && loadouts[p.id].length === need && loadouts[p.id].every(owned) ? [...loadouts[p.id]] : ownedDefault(p, k), focus = -1;
   const pane = $('movesPane'); pane.style.setProperty('--a', tc); pane.style.setProperty('--b', '#4dec82'); $('mpBg').style.backgroundImage = menuBgUrl(); $('mpBox').style.setProperty('--tc', tc);
   $('mpImg').dataset.t = 120; $('mpImg').onload = () => fitSprite($('mpImg')); $('mpImg').src = spriteUrl(p);
-  $('mpName').innerHTML = `<small>#${String(p.id).padStart(3, '0')}</small>${nm(p.name)}`; $('mpTypes').innerHTML = tags(p.types);
+  $('mpName').innerHTML = `<small>#${String(p.id).padStart(3, '0')}</small>${nm(p.name)}${PROG.mini(p.id, true)}`; $('mpTypes').innerHTML = tags(p.types);
   const draw = () => {
     const keep = $('mpList').scrollTop;
     $('mpTitle').textContent = `${nm(p.name).toUpperCase()} \u00b7 CHOOSE ${need} SPECIALS`; $('mpCount').textContent = `${sel.length} / ${need}`; $('mpPts').textContent = PROG.points.toLocaleString();
     $('mpSlots').innerHTML = Array.from({ length: need }, (_, n) => sel[n] !== undefined ? `<div class="slot f"><i>${n + 1}</i>${ico(k.pool[sel[n]].icon)}</div>` : '<div class="slot">+</div>').join('');
-    $('mpList').innerHTML = k.pool.map((s, i) => { const n = sel.indexOf(i), o = owned(i), cst = PROG.moveCost(s.sta), pw = PROG.movePower(s.sta), pips = '<span class="pips">' + [1, 2, 3, 4, 5].map(x => `<i${x <= pw ? ' class="on"' : ''}></i>`).join('') + '</span>'; return `<div class="mp${o ? '' : ' lock'}${n >= 0 ? ' sel' : ''}${focus === i ? ' focus' : ''}" data-i="${i}" style="--c:${TYPE_HEX[s.type] || '#888'}"><div class="ic">${ico(s.icon)}</div><div class="tx"><b>${s.name}${s.sig ? '<span class="sigstar" title="Signature move" style="color:#ffd34d;margin-left:5px">★</span>' : ''}<span class="tag" style="background:${TYPE_HEX[s.type] || '#888'}">${s.type.toUpperCase()}</span></b><small>${DESC[s.key]}</small></div><div class="mm">${pips}${o ? `<em>STAMINA ${s.sta}</em>` : `<span class="price${PROG.points < cst ? ' poor' : ''}"><span class="rsCoin sm">P</span>${cst}</span>`}</div><div class="eye" title="Preview">${EYE}</div>${n >= 0 ? `<div class="ck">${n + 1}</div>` : o ? '' : '<div class="lk">\ud83d\udd12</div>'}</div>`; }).join('');
+    $('mpList').innerHTML = k.pool.map((s, i) => { const n = sel.indexOf(i), o = owned(i), cst = PROG.moveCost(s.sta), pw = PROG.movePower(s.sta), pips = '<span class="pips">' + [1, 2, 3, 4, 5].map(x => `<i${x <= pw ? ' class="on"' : ''}></i>`).join('') + '</span>'; return `<div class="mp${o ? '' : ' lock'}${n >= 0 ? ' sel' : ''}${focus === i ? ' focus' : ''}" data-i="${i}" style="--c:${TYPE_HEX[s.type] || '#888'}"><div class="ic">${ico(s.icon)}</div><div class="tx"><b>${s.name}${s.sig ? '<span class="sigstar" title="Signature move" style="color:#ffd34d;margin-left:5px">★</span>' : ''}<span class="tag" style="background:${TYPE_HEX[s.type] || '#888'}">${s.type.toUpperCase()}</span></b><small>${DESC[s.key]}</small></div><div class="mm">${pips}${o ? `<em>STAMINA ${s.sta}</em>` : (s.sig && PROG.mLv(p.id) < 2 ? '<span class="price sigreq">\u2605 ADEPT</span>' : `<span class="price${PROG.points < cst ? ' poor' : ''}"><span class="rsCoin sm">P</span>${cst}</span>`)}</div><div class="eye" title="Preview">${EYE}</div>${n >= 0 ? `<div class="ck">${n + 1}</div>` : o ? '' : '<div class="lk">\ud83d\udd12</div>'}</div>`; }).join('');
     const buy = $('mpBuy'), note = $('mpNote');
-    if (focus >= 0 && !owned(focus)) { const s = k.pool[focus], cs = PROG.moveCost(s.sta); note.style.display = 'none'; buy.style.display = 'block'; buy.className = PROG.points >= cs ? '' : 'poor'; buy.textContent = PROG.points >= cs ? `UNLOCK ${s.name.toUpperCase()} \u00b7 ${cs} POINTS` : `NEED ${cs - PROG.points} MORE POINTS`; } else { buy.style.display = 'none'; note.style.display = ''; }
+    const fs0 = focus >= 0 ? k.pool[focus] : null, sigLock = fs0 && !owned(focus) && fs0.sig && PROG.mLv(p.id) < 2;
+    if (sigLock) { note.style.display = ''; note.textContent = `Signature move: reach ADEPT mastery with ${nm(p.name)} (${PROG.mpts(p.id)} / 24 mastery points) to unlock it.`; buy.style.display = 'none'; }
+    else if (focus >= 0 && !owned(focus)) { const s = k.pool[focus], cs = PROG.moveCost(s.sta); note.style.display = 'none'; buy.style.display = 'block'; buy.className = PROG.points >= cs ? '' : 'poor'; buy.textContent = PROG.points >= cs ? `UNLOCK ${s.name.toUpperCase()} \u00b7 ${cs} POINTS` : `NEED ${cs - PROG.points} MORE POINTS`; }
+    else { buy.style.display = 'none'; note.style.display = ''; note.textContent = 'Tap a move to pick it. Pick another and the oldest pick drops out. Locked moves are bought with points.'; }
     $('mpList').scrollTop = keep;
     $('mpList').querySelectorAll('.mp').forEach(el => el.onclick = e => { const i = +el.dataset.i; if (e.target.closest('.eye')) { openPreview(p, i); return; } if (!owned(i)) { focus = focus === i ? -1 : i; draw(); return; } focus = -1; if (sel.includes(i)) { if (sel.length > 1) sel = sel.filter(x => x !== i); } else { sel.push(i); if (sel.length > need) sel.shift(); } draw(); });
   };
   draw(); $('mpList').scrollTop = 0; pane.classList.add('on');
-  $('mpBuy').onclick = () => { if (focus < 0) return; const s = k.pool[focus]; if (PROG.buyMove(p.id, s.name, s.sta)) { const t = $('mpToast'); t.textContent = 'UNLOCKED ' + s.name.toUpperCase(); t.className = 'show'; setTimeout(() => { t.className = ''; }, 1800); focus = -1; draw(); } };
+  $('mpBuy').onclick = () => { if (focus < 0) return; const s = k.pool[focus]; if (PROG.buyMove(p.id, s.name, s.sta, s.sig)) { const t = $('mpToast'); t.textContent = 'UNLOCKED ' + s.name.toUpperCase(); t.className = 'show'; setTimeout(() => { t.className = ''; }, 1800); focus = -1; draw(); } };
   $('mpBack').onclick = () => { pane.classList.remove('on'); refreshMenu(); if (NETG.lobby) NETG.refresh(); };
   $('mpDone').onclick = () => { if (sel.length === need) { loadouts[p.id] = sel; saveLd(); } pane.classList.remove('on'); refreshMenu(); if (NETG.lobby) NETG.refresh(); if (onDone) onDone(); };
 }
@@ -3407,7 +3482,7 @@ addEventListener('message', e => {
 let screenName = 'title', themeIdx = 0;
 function showScreen(n) {
   aceChallenge = null; vsWait = false; screenName = n; state = 'menu'; cine = null; demo = demoUrl; document.body.classList.remove('watch'); $('cine').classList.remove('on'); $('msg').classList.remove('on');
-  for (const id of ['title', 'menu', 'over', 'pause', 'opts', 'movesPane', 'labPane', 'tourPane', 'cupPane', 'netPane', 'treePane']) $(id).classList.toggle('on', id === n);
+  for (const id of ['title', 'menu', 'over', 'pause', 'opts', 'movesPane', 'labPane', 'tourPane', 'cupPane', 'netPane', 'treePane', 'trialPane']) $(id).classList.toggle('on', id === n);
   $('pickPane').classList.remove('on');
   if (n === 'title') { const a = POKEDEX[Math.floor(Math.random() * POKEDEX.length)], b = POKEDEX[Math.floor(Math.random() * POKEDEX.length)]; $('tImgA').src = spriteUrl(a); $('tImgB').src = spriteUrl(b); }
   if (n === 'menu') refreshMenu();
@@ -3425,7 +3500,7 @@ function drawPicker() { // one page of 15 cards, filtered by the search text, th
   if (pickPg < 0) { const at = list.findIndex(p => p.id === (pickSlot === 'rival' ? curRival : curYou)); pickPg = at < 0 ? 0 : Math.floor(at / PICK_PAGE); } // open on the page of the current pick
   pickPg = clamp(pickPg, 0, pages - 1);
   const shown = list.slice(pickPg * PICK_PAGE, (pickPg + 1) * PICK_PAGE);
-  $('pkGrid').innerHTML = shown.length ? shown.map(p => `<div class="pk${p.id === curYou ? ' you' : ''}${p.id === curRival ? ' rival' : ''}${(pickSlot === 'you' || pickSlot === 'tour') && !owns(p.id) ? ' locked' : ''}" data-id="${p.id}" style="--tc:${TYPE_HEX[p.types[0]]}"><span class="pid">#${String(p.id).padStart(3, '0')}</span>${p.id === curYou ? '<span class="bdg">YOU</span>' : ''}${p.id === curRival ? '<span class="bdg r">RIVAL</span>' : ''}<img src="${stillUrl(p)}" data-t="96" onload="fitSprite(this)" onerror="this.onerror=null;this.src='${spriteUrl(p)}'" alt=""><div class="pn">${nm(p.name)}</div><div class="tags">${tags(p.types)}</div></div>`).join('') : '<div id="pkNone">No Pokémon match</div>';
+  $('pkGrid').innerHTML = shown.length ? shown.map(p => `<div class="pk${p.id === curYou ? ' you' : ''}${p.id === curRival ? ' rival' : ''}${(pickSlot === 'you' || pickSlot === 'tour') && !owns(p.id) ? ' locked' : ''}" data-id="${p.id}" style="--tc:${TYPE_HEX[p.types[0]]}"><span class="pid">#${String(p.id).padStart(3, '0')}</span>${(pickSlot === 'you' || pickSlot === 'tour') && owns(p.id) ? PROG.mini(p.id) : ''}${p.id === curYou ? '<span class="bdg">YOU</span>' : ''}${p.id === curRival ? '<span class="bdg r">RIVAL</span>' : ''}<img src="${stillUrl(p)}" data-t="96" onload="fitSprite(this)" onerror="this.onerror=null;this.src='${spriteUrl(p)}'" alt=""><div class="pn">${nm(p.name)}</div><div class="tags">${tags(p.types)}</div></div>`).join('') : '<div id="pkNone">No Pokémon match</div>';
   $('pkCount').textContent = (pickSlot === 'you' || pickSlot === 'tour') && !PROG.ua && !NETG.on && !NETG.lobby ? `${list.filter(p => owns(p.id)).length} unlocked \u00b7 ${list.length} shown` : `${list.length} Pokémon`;
   $('pkPager').innerHTML = pages > 1 ? `<button class="pgb" data-pg="${pickPg - 1}"${pickPg === 0 ? ' disabled' : ''}>\u2039</button>` + pgNums(pickPg, pages).map(i => i === '\u2026' ? '<span class="pgd">\u2026</span>' : `<button class="pgb${i === pickPg ? ' sel' : ''}" data-pg="${i}">${i + 1}</button>`).join('') + `<button class="pgb" data-pg="${pickPg + 1}"${pickPg >= pages - 1 ? ' disabled' : ''}>\u203a</button><span id="pkPg">Page ${pickPg + 1} / ${pages}</span>` : '';
 }
@@ -3463,7 +3538,7 @@ function buildMenu() {
     if (!owns(selYou)) { $('note').textContent = 'Pick one of your unlocked Pok\u00e9mon as YOU.'; return; }
     audio(); startMatch();
   };
-  $('againBtn').onclick = () => (NETG.on ? NETG.rematch() : tourOn ? openTour() : startMatch(demo && !demoUrl ? { watch: true } : undefined));
+  $('againBtn').onclick = () => (NETG.on ? NETG.rematch() : trialRun ? (trialRun.ok ? toMenu() : trialAgain()) : tourOn ? openTour() : startMatch(demo && !demoUrl ? { watch: true } : undefined));
   $('watchBtn').onclick = () => { // your picked Pokémon and its moves, against the rival, both played by the AI
     if (!owns(selYou)) { $('note').textContent = 'Pick one of your unlocked Pok\u00e9mon as YOU.'; return; }
     audio(); startMatch({ watch: true });
@@ -3492,7 +3567,7 @@ document.querySelectorAll('.balchip').forEach(b => b.onclick = () => setBal(b.da
     refreshMenu();
   };
   $('backBtn').onclick = () => showScreen('title');
-  $('pSettings').onclick = () => $('tOpts').onclick(); $('resumeBtn').onclick = togglePause; $('restartBtn').onclick = () => startMatch({ practice, lab, tour: tourOn }); $('selectBtn').onclick = toMenu; $('quitBtn').onclick = exitGame;
+  $('pSettings').onclick = () => $('tOpts').onclick(); $('resumeBtn').onclick = togglePause; $('restartBtn').onclick = () => { if (!trialRun) startMatch({ practice, lab, tour: tourOn }); }; $('selectBtn').onclick = toMenu; $('quitBtn').onclick = exitGame;
   $('optSound').onclick = $('mSound').onclick = () => { muted = !muted; try { localStorage.setItem('pf_mute', muted ? '1' : '0'); } catch (e) { } refreshPause(); };
   $('optTrack').onclick = cycleTrack;
 $('optMusic').onclick = $('mMusic').onclick = () => { musicOn = !musicOn; try { localStorage.setItem('pf_music', musicOn ? '1' : '0'); } catch (e) { } refreshPause(); };
@@ -3764,7 +3839,7 @@ $('arClose').onclick = () => $('arenaPane').classList.remove('on');
 $('arGrid').onclick = e => { const c = e.target.closest('.ar'); if (!c) return; themeIdx = +c.dataset.i; setTheme(THEMES[themeIdx]); $('arenaPane').classList.remove('on'); refreshMenu(); if (NETG.lobby && NETG.refresh) NETG.refresh(); };
 $('arPager').onclick = e => { const b = e.target.closest('.pgb'); if (!b || b.disabled) return; arPg = +b.dataset.pg; drawArenas(); };
 
-function toMenu() { if (NETG.on) { NETG.leave(); return; } if (tourOn) { openTour(); return; } if (lab) { showScreen('labPane'); refreshLab(); } else showScreen('menu'); }
+function toMenu() { if (NETG.on) { NETG.leave(); return; } if (trialRun) { const t = trialRun.target; trialRestore(); PROG.openTo(t); return; } if (tourOn) { openTour(); return; } if (lab) { showScreen('labPane'); refreshLab(); } else showScreen('menu'); }
 function exitGame() { if (window.PF && window.PF.exit) window.PF.exit(); else { try { window.close(); } catch (e) { } location.href = 'about:blank'; } }
 // ---------------------------------------------------------------- how to play: the guide is its own page (howto.html) in a frame, loaded the first time it opens
 let htReady = false, htWant = null;
@@ -3777,7 +3852,7 @@ function openHow() {
 addEventListener('message', e => { const d = e.data; if (!d || !d.ht) return; if (d.ht === 'ready') { htReady = true; if (htWant) { htWant(); htWant = null; } } else if (d.ht === 'close') { $('htBox').classList.remove('on'); window.focus(); } });
 $('tHow').onclick = () => { audio(); openHow(); }; $('pHow').onclick = openHow; $('htGo').onclick = openHow; $('htNo').onclick = () => $('htOffer').classList.remove('on');
 window.__back = () => {
-  if ($('starPane').classList.contains('on')) return;
+  if ($('starPane').classList.contains('on')) return; if ($('trialPane').classList.contains('on')) { $('trialPane').classList.remove('on'); return; }
   if ($('htBox').classList.contains('on')) { $('htFrame').contentWindow.postMessage({ htcmd: 'back' }, '*'); return; }
   if ($('htOffer').classList.contains('on')) { $('htOffer').classList.remove('on'); return; }
   if ($('pvModal').classList.contains('on')) closePreview(); else if ($('opts').classList.contains('on')) $('opts').classList.remove('on'); else if ($('pickPane').classList.contains('on')) closePicker(); else if ($('movesPane').classList.contains('on')) $('mpDone').onclick();
