@@ -107,13 +107,23 @@ function tileBox(im) {
   let l = 0, r = 0, t = 0, b = 0; while (l < 10 && col(l) < 105) l++; while (r < 10 && col(W - 1 - r) < 105) r++; while (t < 10 && row(t) < 105) t++; while (b < 10 && row(H - 1 - b) < 105) b++;
   return [l + 1, t + 1, W - l - r - 2, H - t - b - 2];
 }
-function tileCanvas(key, tint) { const im = IMG[key], bx = tileBox(im), c = document.createElement('canvas'); c.width = c.height = TS; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, bx[0], bx[1], bx[2], bx[3], 0, 0, TS + 1, TS + 1); if (tint) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = tint; g.fillRect(0, 0, TS, TS); } return c; }
+function tileRaw(key) { const im = IMG[key], bx = tileBox(im), c = document.createElement('canvas'); c.width = c.height = TS; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, bx[0], bx[1], bx[2], bx[3], 0, 0, TS + 1, TS + 1); return c; }
+function meanRGB(cs) { const m = [0, 0, 0]; let n = 0; for (const c of cs) { const d = c.getContext('2d').getImageData(0, 0, TS, TS).data; for (let i = 0; i < d.length; i += 4) { m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; n++; } } return m.map(v => v / n); }
+// the cut tiles are lit from the top and dark at the bottom, which shows as a grid: keep only the fine texture, on one shared flat colour that the texture fades into at the edges
+function flatTile(c, mean, tint) {
+  const g = c.getContext('2d'), im = g.getImageData(0, 0, TS, TS), d = im.data, R = 12, tmp = new Float32Array(TS * TS * 3), lp = new Float32Array(TS * TS * 3);
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) for (let k = 0; k < 3; k++) { let s = 0; for (let u = -R; u <= R; u++) s += d[(y * TS + clamp(x + u, 0, TS - 1)) * 4 + k]; tmp[(y * TS + x) * 3 + k] = s / (2 * R + 1); }
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) for (let k = 0; k < 3; k++) { let s = 0; for (let u = -R; u <= R; u++) s += tmp[(clamp(y + u, 0, TS - 1) * TS + x) * 3 + k]; lp[(y * TS + x) * 3 + k] = s / (2 * R + 1); }
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { let f = clamp(Math.min(x, y, TS - 1 - x, TS - 1 - y) / 7, 0, 1); f = f * f * (3 - 2 * f); for (let k = 0; k < 3; k++) { const i = (y * TS + x) * 4 + k; d[i] = clamp(mean[k] + (d[i] - lp[(y * TS + x) * 3 + k]) * f, 0, 255); } d[(y * TS + x) * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0); if (tint) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = tint; g.fillRect(0, 0, TS, TS); } return c;
+}
 function makeTiles() {
-  const gr = ['tile_grass', 'tile_grass2', 'tile_grass3'], mk = (keys, tint) => keys.map(k => tileCanvas(k, tint));
-  TV = { 0: mk(['tile_water', 'tile_water3', 'tile_water', 'tile_water2']), 1: mk(['tile_sand']), 2: [...mk(gr), ...mk(['tile_flowersA', 'tile_flowersB'])], 3: mk(gr, 'rgba(0,40,0,.30)'), 4: mk(['tile_sand'], 'rgba(255,140,30,.20)'), 5: mk(gr, 'rgba(255,255,255,.74)'), 6: mk(gr, 'rgba(70,70,10,.45)'), 7: mk(['tile_cobble'], 'rgba(0,0,40,.30)'), road: mk(['tile_sand']), roadAlt: mk(['tile_cobble']), bridge: mk(['tile_pave']) };
+  const gr = ['tile_grass', 'tile_grass2', 'tile_grass3'], wt = ['tile_water', 'tile_water3', 'tile_water', 'tile_water2'], gm = meanRGB(gr.map(tileRaw)), wm = meanRGB(wt.map(tileRaw)), own = {};
+  const mk = (keys, tint, m) => keys.map(k => flatTile(tileRaw(k), m || own[k] || (own[k] = meanRGB([tileRaw(k)])), tint));
+  TV = { 0: mk(wt, null, wm), 1: mk(['tile_sand']), 2: [...mk(gr, null, gm), ...mk(['tile_flowersA', 'tile_flowersB'], null, gm)], 3: mk(gr, 'rgba(0,40,0,.30)', gm), 4: mk(['tile_sand'], 'rgba(255,140,30,.20)'), 5: mk(gr, 'rgba(255,255,255,.74)', gm), 6: mk(gr, 'rgba(70,70,10,.45)', gm), 7: mk(['tile_cobble'], 'rgba(0,0,40,.30)'), road: mk(['tile_sand']), roadAlt: mk(['tile_cobble']), bridge: mk(['tile_pave']) };
 }
 // ---------------------------------------------------------------- the game state
-const P = { x: 0, y: 0, dir: 'down', hp: 100, max: 100, coins: 60, balls: 5, great: 0, potions: 2, berries: 3, repel: 0, map: 0, mv: false, hurtT: 0, dead: 0, deaths: 0, wins: 0, party: new Set(), t: 0, last: 0, run: false };
+const P = { x: 0, y: 0, dir: 'down', hp: 100, max: 100, coins: 60, balls: 5, great: 0, ultra: 0, potions: 2, berries: 3, repel: 0, map: 0, mv: false, hurtT: 0, dead: 0, deaths: 0, wins: 0, party: new Set(), t: 0, last: 0, run: false };
 let T = 0, weather = { id: 'clear', t: 0 }, NPCS = [], WILD = [], ITEMS = [], QUESTS = [], EVENTS = { next: 30, merchant: null, flock: null, chest: null }, ENC = null, FOLLOW = null;
 const hourNow = () => (7 + T / 12) % 24, isNight = () => { const h = hourNow(); return h >= 21 || h < 5.5; };
 const darkness = () => { const h = hourNow(); return h < 5 ? .74 : h < 7.5 ? .74 * (7.5 - h) / 2.5 : h < 18 ? 0 : h < 21 ? .74 * (h - 18) / 3 : .74; };
@@ -121,6 +131,18 @@ const darkness = () => { const h = hourNow(); return h < 5 ? .74 : h < 7.5 ? .74
 const SP = ROSTER_RAW.filter(s => has8(s[0])).map(s => ({ id: s[0], n: s[1], h: s[2].split(' '), t: s[3], tp: s[4], pw: s[5], sp: s[6], w: s[7], d: s[8], key: s[1].toLowerCase() }));
 const RARE = new Set([...SP.filter(s => s.w <= 2).map(s => s.id), 25, 133]), FLY = new Set([16, 17, 21, 12, 41, 42, 163, 198, 276, 165, 278]), BT = ['', 'b', 'g', 'f', 'd', 's', 'm', 'r'];
 const weighted = pool => { let tot = pool.reduce((s, p) => s + p.w, 0), r = Math.random() * tot, sp = pool[0]; for (const p of pool) { r -= p.w; if (r <= 0) { sp = p; break; } } return sp; };
+const weightedBy = (pool, f) => { let tot = pool.reduce((s, p) => s + f(p), 0), r = Math.random() * tot; for (const p of pool) { r -= f(p); if (r <= 0) return p; } return pool[pool.length - 1]; };
+// Pokémon outside the habitat roster appear as rare wanderers: one on the whole map at a time, at a random moment, in a biome that fits their type
+const LEG = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386]), ROSTER_IDS = new Set(SP.map(s => s.id));
+const BYTYPE = { normal: [2, 1], fire: [4, 7], water: 'water', electric: [2, 3], grass: [3, 2], ice: [5], fighting: [7], poison: [6, 3], ground: [4, 7], flying: [2, 7, 1], psychic: [2, 5], bug: [3], rock: [7, 4], ghost: [6, 7], dragon: [7, 5], dark: [6, 3], steel: [7] };
+const WANDERERS = POKEDEX.filter(p => has8(p.id) && !ROSTER_IDS.has(p.id)).map(p => { const bst = dexBst(p); return { id: p.id, n: nm(p.name), key: p.name, h: [], t: 'any', tp: p.id % 2 ? 'neutral' : 'aggressive', pw: clamp(Math.round(bst / 28), 8, 30), sp: clamp(Math.round(90 + p.spe * .6), 90, 210), w: 1, d: bst < 360 ? 'Easy' : bst < 480 ? 'Normal' : 'Hard', wander: true, bst, ty: p.types[0], ww: LEG.has(p.id) ? 1 : bst < 420 ? 30 : bst < 520 ? 12 : 4 }; });
+const ALLSP = SP.concat(WANDERERS);
+// base catch chance of a plain Poké Ball, the chance that a failed throw makes it flee, and the Research points a repeat catch pays
+function tierOf(sp) {
+  if (sp.wander) return LEG.has(sp.id) ? { base: .004, flee: .35, pts: 400, nm: 'LEGENDARY' } : sp.bst >= 520 ? { base: .008, flee: .35, pts: 250, nm: 'VERY RARE' } : sp.bst >= 420 ? { base: .015, flee: .32, pts: 160, nm: 'RARE' } : { base: .025, flee: .28, pts: 90, nm: 'RARE' };
+  return sp.w >= 7 ? { base: .12, flee: .15, pts: 20, nm: 'COMMON' } : sp.w >= 4 ? { base: .06, flee: .2, pts: 40, nm: 'UNCOMMON' } : { base: .025, flee: .28, pts: 90, nm: 'RARE' };
+}
+const BALLS = { ball: { n: 'POKE', m: 1 }, great: { n: 'GREAT', m: 1.5 }, ultra: { n: 'ULTRA', m: 2.2 } };
 const frameIdx = (d, t) => { const tot = d.reduce((a, b) => a + b, 0); let x = t % tot, i = 0; while (i < d.length - 1 && x >= d[i]) { x -= d[i]; i++; } return i; };
 const inTown = (x, y) => SAFE[clamp(Math.floor(y / TS), 0, HT - 1) * WT + clamp(Math.floor(x / TS), 0, WT - 1)] === 1;
 // 8 directions: sheet rows run down, down-right, right, up-right, up, up-left, left, down-left
@@ -148,7 +170,7 @@ function blocked(x, y, w = 9, objOnly = false) {
   return false;
 }
 // ---------------------------------------------------------------- people with a life
-const FOLK = ['town0_0', 'town0_1', 'town0_2', 'town0_3', 'town0_4', 'town1_3', 'town1_4', 'town1_5'], WALKERS = [{ pre: 'girl' }, { pre: 'boy', f: 'hue-rotate(120deg)' }, { pre: 'boy', f: 'hue-rotate(200deg) saturate(1.2)' }, { pre: 'girl', f: 'hue-rotate(160deg)' }, { pre: 'boy', f: 'hue-rotate(40deg) saturate(1.3)' }, { pre: 'girl', f: 'hue-rotate(260deg)' }, { pre: 'boy', f: 'hue-rotate(300deg) brightness(1.1)' }, { pre: 'girl', f: 'hue-rotate(80deg) saturate(1.2)' }, { pre: 'boy', f: 'sepia(.6) hue-rotate(330deg)' }, { pre: 'girl', f: 'hue-rotate(200deg) brightness(.9)' }];
+const FOLK = ['town0_0', 'town0_1', 'town0_2', 'town0_3', 'town0_4', 'town1_3', 'town1_4', 'town1_5'], WALKERS = [{ pre: 'girl' }, { pre: 'boy', f: 'brightness(.82) saturate(1.1)' }, { pre: 'girl', f: 'brightness(1.12)' }, { pre: 'boy', f: 'hue-rotate(-18deg) saturate(1.2)' }, { pre: 'girl', f: 'hue-rotate(14deg) saturate(.9)' }, { pre: 'boy', f: 'sepia(.35) brightness(.95)' }, { pre: 'girl', f: 'saturate(.65) brightness(1.05)' }, { pre: 'boy', f: 'hue-rotate(10deg) brightness(1.1)' }]; // small shifts only: a big hue turn paints the skin blue
 const GOSSIP = ['I saw a Snorlax asleep on the forest road. Do not wake it!', 'Rattata bite when you ignore them. Keep a berry for them.', 'The merchant on the road sells cheap potions.', 'At night the Zubat come out of the mountains.', 'Rain brings the water Pokémon to the shore.', 'The shop closes at nine. Do not be late!', 'Trainers watch the roads. If you see a "!" get ready.', 'My Meowth steals coins at night. I swear.', 'Between 22:00 and 04:30 ghost Pokémon walk the roads. Stay in a town after dark!', 'Gastly and Haunter drift through walls. Only the towns keep them out.', 'It is a long way to the other towns. The Nurse can send you to any town you have visited.'];
 function mkNpc(role, T, extra) { const wk = role === 'villager' || role === 'traveler' || role === 'trainer' ? pick(WALKERS) : null; return { k: 'npc', role, x: T.X, y: T.Y + 60, tw: T.i, spr: wk ? { t: 'anim', ...wk } : { t: 'bob', img: pick(FOLK) }, dir: 'down', at: Math.random() * 6, st: 'idle', t: rnd(0, 2), tx: T.X, ty: T.Y, inside: false, name: pick(['Ana', 'Ben', 'Cora', 'Dan', 'Eli', 'Faye', 'Gus', 'Hana', 'Ivo', 'Jo']), ...extra }; }
 function genNpcs() {
@@ -177,7 +199,7 @@ function npcStep(n, dt) {
 function moveNpc(n, dx, dy) { let ok = false; if (!blocked(n.x + dx, n.y, 8)) { n.x += dx; ok = true; } if (!blocked(n.x, n.y + dy, 8)) { n.y += dy; ok = true; } if (Math.abs(dx) > Math.abs(dy)) n.dir = dx > 0 ? 'right' : 'left'; else n.dir = dy > 0 ? 'down' : 'up'; n.mv = true; return ok; }
 function drawNpc(g, n, ox, oy) {
   const x = n.x - ox, y = n.y - oy, ph = Math.floor(n.at * (n.mv ? 8 : 0)) % 4; g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x, y - 1, 14, 5, 0, 0, 7); g.fill();
-  if (n.spr.t === 'anim') { const left = n.dir === 'left', im = IMG[`${n.spr.pre}_${left ? 'right' : n.dir}_${n.mv ? ph : 0}`]; if (!im || !im.width) return; if (n.spr.f) g.filter = n.spr.f; flipDraw(im, x, y, left); g.filter = 'none'; }
+  if (n.spr.t === 'anim') { const flip = n.dir === 'right', im = IMG[`${n.spr.pre}_${n.dir === 'left' || flip ? 'right' : n.dir}_${n.mv ? ph : 0}`]; if (!im || !im.width) return; if (n.spr.f) g.filter = n.spr.f; flipDraw(im, x, y, flip); g.filter = 'none'; } // the 'right' sheets show someone facing left
   else { const im = IMG[n.spr.img]; if (!im || !im.width) return; const s = .72, bob = n.mv ? Math.abs(Math.sin(n.at * 9)) * 5 : 0, lean = n.mv ? Math.sin(n.at * 9) * .06 : 0; g.save(); g.translate(x, y - bob); g.rotate(lean); if (n.dir === 'left') g.scale(-1, 1); g.drawImage(im, -im.width * s / 2, -im.height * s, im.width * s, im.height * s); g.restore(); }
   if (n.role === 'trainer' && !n.beaten) { g.fillStyle = '#ff5a4a'; g.font = 'bold 20px monospace'; g.fillText('!', x - 4, y - 90 + Math.sin(performance.now() / 200) * 3); }
 }
@@ -190,9 +212,9 @@ function spawnGhost() {
   if (WILD.filter(w => !w.gone && w.ghost).length >= 4) return; const a = Math.random() * 6.283, d = rnd(420, 700), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d * .75; if (x < 80 || y < 80 || x > WW - 80 || y > WH - 80 || inTown(x, y)) return;
   const w = mkWild(weighted(SP.filter(s => s.h.includes('G'))), x, y); w.ghost = true; w.hab = 'GHOST HOUR'; w.gal = 1; WILD.push(w);
 }
-function ghostTick() { const gh = ghostHour(); if (gh && !GN.on) { GN.on = true; msg('A cold wind blows... ghost Pokémon wander the night.', '#c9a8ff'); toast('GHOST HOUR'); } else if (!gh && GN.on) { GN.on = false; msg('The ghosts fade with the first light.', '#c9a8ff'); } }
+function ghostTick() { const gh = ghostHour(); if (gh && !GN.on) { GN.on = true; msg('A cold wind blows... ghost Pokémon wander the night.', '#c9a8ff'); toast('GHOST HOUR'); snd('tele'); } else if (!gh && GN.on) { GN.on = false; msg('The ghosts fade with the first light.', '#c9a8ff'); } }
 function spawnWild() {
-  const live = WILD.filter(w => !w.gone && !w.den && !w.water && !w.ghost).length, max = weather.id === 'rain' ? 5 : 4; if (P.dead) return; if (ghostHour() && Math.random() < .6) { spawnGhost(); return; }
+  const live = WILD.filter(w => !w.gone && !w.den && !w.water && !w.ghost && !w.wander).length, max = weather.id === 'rain' ? 5 : 4; if (P.dead) return; if (ghostHour() && Math.random() < .6) { spawnGhost(); return; }
   const a = Math.random() * 6.283, d = rnd(520, 780), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d * .75; if (x < 80 || y < 80 || x > WW - 80 || y > WH - 80 || inTown(x, y)) return;
   const b = BIO[Math.floor(y / TS) * WT + Math.floor(x / TS)], night = isNight();
   if (b === 0) { // open sea: fish and shellfish swim there
@@ -215,13 +237,13 @@ function denTick(dt) {
     WILD.push(w);
   }
 }
-function shakeTree(w) { w.st = 'drop'; w.dropChase = w.sp.tp === 'aggressive' && !w.calm && P.repel <= 0; msg('The leaves rustle... a ' + w.sp.n + ' drops down!', '#bff0a0'); }
+function shakeTree(w) { snd('leaf'); w.st = 'drop'; w.dropChase = w.sp.tp === 'aggressive' && !w.calm && P.repel <= 0; msg('The leaves rustle... a ' + w.sp.n + ' drops down!', '#bff0a0'); }
 function wildStep(w, dt) {
   w.at += dt * 60; w.t -= dt; w.age += dt; w.calm = Math.max(0, w.calm - dt); w.cool = Math.max(0, w.cool - dt); if (w.hold) return; const dh = Math.hypot(w.x - P.x, (w.y - P.y) * 1.2), sp = w.sp;
-  if (dh > (w.perch || w.st === 'perch' ? 1100 : 1500) || (!w.den && !w.water && !w.ghost && w.age > 140)) { w.gone = true; return; }
+  if ((dh > (w.perch || w.st === 'perch' ? 1100 : 1500) && !w.wander) || (!w.den && !w.water && !w.ghost && !w.wander && w.age > 140) || (w.wander && w.age > w.life && dh > 500)) { w.gone = true; return; }
   if (w.ghost && !ghostHour()) { w.gal = (w.gal == null ? 1 : w.gal) - dt * .5; if (w.gal <= 0) { w.gone = true; return; } }
   if (w.st === 'perch') { if (dh < 130 && !P.dead && !dlgOpen()) { if (sp.tp === 'aggressive' && !w.calm && !w.cool && P.repel <= 0) { w.st = 'drop'; w.dropChase = true; } else if (FLY.has(sp.id)) { w.st = 'fly'; w.fx = P.x < w.x ? 1 : -1; } else if (sp.tp === 'timid') w.st = 'drop'; } return; }
-  if (w.st === 'drop') { w.z -= 420 * dt; if (w.z <= 0) { w.z = 0; if (w.den && w.den.obj) w.den.obj.occ = null; w.st = w.dropChase ? 'chase' : 'idle'; w.t = w.dropChase ? 7 : 1; w.hx = w.x; w.hy = w.y; w.den = null; } return; }
+  if (w.st === 'drop') { w.z -= 420 * dt; if (w.z <= 0) { w.z = 0; if (w.den && w.den.obj) w.den.obj.occ = null; w.st = w.dropChase ? 'chase' : 'idle'; w.t = w.dropChase ? 4 : 1; w.hx = w.x; w.hy = w.y; w.den = null; } return; }
   if (w.st === 'fly') { w.z += 200 * dt; w.x += w.fx * 70 * dt; w.face = w.fx; w.row = w.fx > 0 ? 2 : 6; if (w.z > 380) { w.gone = true; if (w.den && w.den.obj) w.den.obj.occ = null; } return; }
   if (w.st === 'emerge') { const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy); if (d < 6) { w.st = 'idle'; w.t = rnd(1, 3); } else wildMove(w, dx / d * 70 * dt, dy / d * 70 * dt, true); return; }
   if (w.st === 'home') { const d = w.den ? Math.hypot(w.den.x - w.x, w.den.y - w.y) : 0; if (!w.den || d < 14) { w.gone = true; return; } wildMove(w, (w.den.x - w.x) / d * 80 * dt, (w.den.y - w.y) / d * 80 * dt, true); return; }
@@ -230,10 +252,11 @@ function wildStep(w, dt) {
     if (sp.tp === 'aggressive' && !w.calm && !w.cool && P.repel <= 0 && !P.dead && dh < 100 && !dlgOpen() && !inTown(P.x, P.y)) { encounter(w, true); return; }
   } else {
     const aggro = sp.tp === 'aggressive' && !w.calm && !w.cool && P.repel <= 0 && !P.dead && !inTown(P.x, P.y) && !inTown(w.x, w.y);
-    if (aggro && dh < 250 && w.st !== 'chase') { w.st = 'chase'; w.t = 7; }
+    if (aggro && dh < 180 && w.st !== 'chase' && w.st !== 'alert') { w.st = 'alert'; w.t = .9; w.row = rowOf(P.x - w.x, P.y - w.y); snd('ui'); } // it spots you first, and only some of them then give chase
+    if (w.st === 'alert') { if (!aggro) { w.st = 'idle'; w.t = 1; return; } w.row = rowOf(P.x - w.x, P.y - w.y); if (w.t <= 0) { if (dh < 300 && Math.random() < .6) { w.st = 'chase'; w.t = rnd(3, 4.5); } else { w.st = 'idle'; w.t = 1; w.cool = rnd(12, 22); } } return; }
     if (sp.tp === 'timid' && dh < 130 && w.st !== 'flee') { w.st = 'flee'; w.t = 1.6; const a = Math.atan2(w.y - P.y, w.x - P.x); w.tx = w.x + Math.cos(a) * 200; w.ty = w.y + Math.sin(a) * 150; }
     if (sp.tp === 'neutral' && dh < 70 && P.run && w.st !== 'flee') { w.st = 'flee'; w.t = 1.2; const a = Math.atan2(w.y - P.y, w.x - P.x); w.tx = w.x + Math.cos(a) * 150; w.ty = w.y + Math.sin(a) * 110; }
-    if (w.st === 'chase') { if (!aggro || w.t <= 0 || dh > 450) { w.st = 'idle'; w.t = 1; return; } const a = Math.atan2(P.y - w.y, P.x - w.x), s = sp.sp * dt * (w.ghost ? .65 : 1); wildMove(w, Math.cos(a) * s, Math.sin(a) * s); if (dh < 40 && !dlgOpen()) encounter(w, true); return; }
+    if (w.st === 'chase') { if (!aggro || w.t <= 0 || dh > 450) { w.st = 'idle'; w.t = 1; w.cool = rnd(18, 30); return; } const a = Math.atan2(P.y - w.y, P.x - w.x), s = sp.sp * dt * (w.ghost ? .65 : 1); wildMove(w, Math.cos(a) * s, Math.sin(a) * s); if (dh < 40 && !dlgOpen()) encounter(w, true); return; }
     if (w.den && w.life && w.age > w.life && w.st === 'idle' && dh > 260) { w.st = 'home'; return; }
   }
   if (w.st === 'idle' && w.t <= 0) { w.st = 'walk'; const a = Math.random() * 6.283, d = rnd(40, 150); w.tx = w.hx + Math.cos(a) * d; w.ty = w.hy + Math.sin(a) * d * .6; w.t = rnd(3, 6); }
@@ -241,9 +264,9 @@ function wildStep(w, dt) {
 }
 function wildMove(w, dx, dy, free) { const nx = w.x + dx, ny = w.y + dy; if (w.ghost ? inTown(nx, ny) || nx < 60 || ny < 60 || nx > WW - 60 || ny > WH - 60 : w.water ? !waterAt(nx, ny) || blocked(nx, ny, 0, true) : (!free && (blocked(nx, ny, 8) || inTown(nx, ny)))) return false; w.x = nx; w.y = ny; if (Math.abs(dx) > .05) w.face = dx > 0 ? 1 : -1; if (Math.abs(dx) + Math.abs(dy) > .05) w.row = rowOf(dx, dy); return true; }
 // ---------------------------------------------------------------- the encounter: fight, ball, berry or run
-const hud = () => { $('hpi').style.width = (P.hp / P.max * 100) + '%'; $('hpt').textContent = `HP ${Math.ceil(P.hp)}/${P.max}`; const ic = (src, n, t) => `<span class="chip" title="${t}"><img src="${src}">${n}</span>`; $('inv').innerHTML = ic(IMG.item0_5.src, P.coins, 'coins') + ic(BALLIMG.red, P.balls, 'Poke Balls') + (P.great ? ic(BALLIMG.blue, P.great, 'Great Balls') : '') + ic(IMG.item0_0.src, P.potions, 'Potions (Q)') + ic(IMG.item1_4.src, P.berries, 'Oran Berries') + (P.repel > 0 ? ic(IMG.item0_2.src, Math.ceil(P.repel), 'Repel') : ''); };
+const hud = () => { $('hpi').style.width = (P.hp / P.max * 100) + '%'; $('hpt').textContent = `HP ${Math.ceil(P.hp)}/${P.max}`; const ic = (src, n, t) => `<span class="chip" title="${t}"><img src="${src}">${n}</span>`; $('inv').innerHTML = ic(IMG.item0_5.src, P.coins, 'coins') + ic(BALLIMG.red, P.balls, 'Poke Balls') + (P.great ? ic(BALLIMG.blue, P.great, 'Great Balls') : '') + (P.ultra ? ic(BALLIMG.ultra, P.ultra, 'Ultra Balls') : '') + ic(IMG.item0_0.src, P.potions, 'Potions (Q)') + ic(IMG.item1_4.src, P.berries, 'Oran Berries') + (P.repel > 0 ? ic(IMG.item0_2.src, Math.ceil(P.repel), 'Repel') : ''); };
 const ballSprite = top => { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); g.fillStyle = '#222'; g.beginPath(); g.arc(8, 8, 7.5, 0, 7); g.fill(); g.fillStyle = top; g.beginPath(); g.arc(8, 8, 6, Math.PI, 0); g.fill(); g.fillStyle = '#f4f4f4'; g.beginPath(); g.arc(8, 8, 6, 0, Math.PI); g.fill(); g.fillStyle = '#222'; g.fillRect(2, 7, 12, 2); g.beginPath(); g.arc(8, 8, 2.6, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(8, 8, 1.4, 0, 7); g.fill(); return c; };
-const BALLC = { red: ballSprite('#e63b2e'), blue: ballSprite('#3b7fe6') }, BALLIMG = {};
+const BALLC = { red: ballSprite('#e63b2e'), blue: ballSprite('#3b7fe6'), ultra: ballSprite('#3a3a44') }, BALLIMG = {};
 function msg(t, c) { const d = document.createElement('div'); d.textContent = t; if (c) d.style.color = c; $('tick').append(d); while ($('tick').children.length > 4) $('tick').firstChild.remove(); setTimeout(() => d.remove(), 6000); }
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 1700); }
 let typing = null;
@@ -254,34 +277,60 @@ function say(who, por, text, extra, acts) {
   (acts || []).forEach(([l, cls, fn, dim]) => { const b = document.createElement('button'); b.className = 'b ' + (cls || '') + (dim ? ' dim' : ''); b.textContent = l; b.onclick = fn; a.append(b); });
 }
 function closeDlg() { $('dlg').style.display = 'none'; $('acts').style.display = 'none'; typing = null; if (ENC && !ENC.keep) ENC = null; }
-let FIGHTING = false;
-const fightOpen = () => FIGHTING, dlgOpen = () => $('dlg').style.display === 'block' || FIGHTING || $('shop').style.display === 'block' || $('bigmap').style.display === 'flex' || $('menu').style.display === 'flex' || P.dead;
-function hurt(d) { P.hp = Math.max(0, P.hp - d); P.hurtT = .5; hud(); if (P.hp <= 0) die(); }
+let FIGHTING = false, ARENA = null;
+const snd = n => { try { sfx(n); } catch (e) { } }; // the game's own sound effects
+const PORC = {}, por = id => { if (PORC[id]) return PORC[id]; const u = portrait(id); if (u.startsWith('data:')) PORC[id] = u; return u; };
+const fightOpen = () => FIGHTING, dlgOpen = () => $('dlg').style.display === 'block' || FIGHTING || $('shop').style.display === 'block' || $('bigmap').style.display === 'flex' || $('menu').style.display === 'flex' || $('dex').style.display === 'flex' || P.dead;
+function hurt(d) { P.hp = Math.max(0, P.hp - d); P.hurtT = .5; hud(); snd('hit'); if (P.hp <= 0) die(); }
 function encounter(w, hostile) {
-  if (ENC || P.dead) return; w.hold = true; w.st = 'idle'; ENC = { w, hostile, t: 3.4, keep: true, weak: false }; const sp = w.sp; encDialog();
+  if (ENC || P.dead) return; w.hold = true; w.st = 'idle'; ENC = { w, hostile, t: 3.4, keep: true, weak: false }; const sp = w.sp; P.seen.add(sp.id); snd('ui'); encDialog();
 }
 function encDialog(line) {
   const w = ENC.w, sp = w.sp; const who = 'WILD ' + sp.n.toUpperCase(), por = portrait(sp.id), hasB = P.balls + P.great > 0, hab = w.water ? (PONDM[Math.floor(w.y / TS) * WT + Math.floor(w.x / TS)] ? 'POND' : 'SEA') : w.hab || (w.den ? ({ cave: 'CAVE', burrow: 'BURROW', tree: 'TREE' })[w.den.k] : BN[BIO[Math.floor(w.y / TS) * WT + Math.floor(w.x / TS)]].toUpperCase());
-  say(who, por, line || (ENC.hostile ? `A wild ${sp.n} attacks!` : `A wild ${sp.n} is here.`), `${ENC.hostile ? 'It strikes again in a moment!  ' : ''}Difficulty ${sp.d}   Lives in: ${hab}` + (RARE.has(sp.id) ? '   RARE' : '') + (w.calm ? '   CALM' : ''), [['FIGHT', 'go', encFight], ['BALL x' + (P.balls + P.great), 'ok', encThrow, !hasB], ['BERRY x' + P.berries, '', encBerry, P.berries <= 0], ['RUN', '', encRun]]);
+  say(who, por, line || (ENC.hostile ? `A wild ${sp.n} attacks!` : `A wild ${sp.n} is here.`), `${ENC.hostile ? 'It strikes again in a moment!  ' : ''}Difficulty ${sp.d}   Lives in: ${hab}` + '   ' + tierOf(sp).nm + (w.calm ? '   CALM' : ''), [['FIGHT', 'go', encFight], ...ballBtns(w), ['BERRY x' + P.berries, '', encBerry, P.berries <= 0], ['RUN', '', encRun]]);
 }
-function encFight() { const w = ENC.w; $('dlg').style.display = 'none'; $('acts').style.display = 'none'; typing = null; const E = ENC; realFight(String(w.sp.id), w.sp.d, win => { if (win) { P.wins++; const c = Math.round(20 + w.sp.pw * 1.5 + (RARE.has(w.sp.id) ? 40 : 0)); P.coins += c; hud(); questEvent('win'); toast(`YOU WON!  +${c} COINS`); E.weak = true; w.weak = true; ENC = E; E.hostile = false; encDialogAfter(); } else { hurt(25); P.coins = Math.floor(P.coins * .9); hud(); msg(`${w.sp.n} beat your Pokémon.  -25 HP`, '#ff9a8a'); w.hold = false; w.cool = 10; w.st = 'flee'; w.tx = w.x + (Math.random() < .5 ? -1 : 1) * 260; w.ty = w.y; w.t = 2; ENC = null; } }); }
-function encDialogAfter() { const w = ENC.w; const hasB = P.balls + P.great > 0; say('YOU', portrait(w.sp.id), `${w.sp.n} is worn out! Throw a ball?`, 'catch chance is high now', [['BALL x' + (P.balls + P.great), 'ok', encThrow, !hasB], ['LET GO', '', () => { w.hold = false; w.cool = 15; w.st = 'flee'; w.t = 2; w.tx = w.x + 260; w.ty = w.y; ENC = null; closeDlg(); }]]); }
+// the odds shown on each ball button: the tier's base chance times the ball, doubled once the Pokémon is beaten, +50% after a berry
+const ballCount = k => k === 'great' ? P.great : k === 'ultra' ? P.ultra : P.balls;
+const catchP = (w, k) => clamp(tierOf(w.sp).base * BALLS[k].m * (w.weak ? 2 : 1) * (w.fed ? 1.5 : 1), .003, .6), pct = p => (p < .1 ? (p * 100).toFixed(1) : Math.round(p * 100)) + '%';
+const ballBtns = w => ['ball', 'great', 'ultra'].filter(k => k === 'ball' || ballCount(k) > 0).map(k => [`${BALLS[k].n} x${ballCount(k)}  ${pct(catchP(w, k))}`, 'ok', () => encThrow(k), ballCount(k) <= 0]);
+function encFight() { const w = ENC.w; $('dlg').style.display = 'none'; $('acts').style.display = 'none'; typing = null; const E = ENC; ARENA = arenaFor(w); realFight(String(w.sp.id), w.sp.d, win => { if (win) { P.wins++; const c = Math.round(20 + w.sp.pw * 1.5 + (RARE.has(w.sp.id) ? 40 : 0)); P.coins += c; hud(); questEvent('win'); toast(`YOU WON!  +${c} COINS`); E.weak = true; w.weak = true; ENC = E; E.hostile = false; encDialogAfter(); } else { hurt(25); P.coins = Math.floor(P.coins * .9); hud(); msg(`${w.sp.n} beat your Pokémon.  -25 HP`, '#ff9a8a'); w.hold = false; w.cool = 10; w.st = 'flee'; w.tx = w.x + (Math.random() < .5 ? -1 : 1) * 260; w.ty = w.y; w.t = 2; ENC = null; } }); }
+function encDialogAfter() { const w = ENC.w; say('YOU', portrait(w.sp.id), `${w.sp.n} is worn out! Throw a ball?`, `${tierOf(w.sp).nm}: even now it can still break free and run`, [...ballBtns(w), ['LET GO', '', () => { w.hold = false; w.cool = 60; w.st = 'flee'; w.t = 2; w.tx = w.x + 260; w.ty = w.y; ENC = null; closeDlg(); }]]); }
 function encBerry() { const w = ENC.w; if (P.berries <= 0) return; P.berries--; hud(); w.calm = 40; w.fed = true; ENC.hostile = false; ENC.t = 99; msg(`${w.sp.n} calms down.`, '#9fe8ff'); encDialog(`${w.sp.n} ate the berry and calmed down.`); questEvent('berry'); }
 function encRun() { const w = ENC.w, ok = Math.random() < (w.sp.tp === 'timid' ? .9 : P.run ? .75 : .55); if (ok) { msg('You got away!', '#9fe8ff'); w.hold = false; w.cool = 12; w.st = 'flee'; w.t = 1; w.tx = w.x + 200; w.ty = w.y; ENC = null; closeDlg(); } else { const d = Math.round(w.sp.pw * rnd(.8, 1.2)); hurt(d); msg(`Could not escape!  -${d} HP`, '#ff9a8a'); if (ENC) { ENC.t = 3.4; encDialog(`You could not get away! It hit you for ${d}.`); } }
 }
-async function encThrow() {
-  const w = ENC.w, great = P.great > 0 && P.balls <= 0 ? true : false; if (P.balls + P.great <= 0) return; const useGreat = P.great > 0 && (RARE.has(w.sp.id) || P.balls <= 0); if (useGreat) P.great--; else P.balls--; hud(); const E = ENC; $('dlg').style.display = 'none'; $('acts').style.display = 'none'; typing = null; E.hostile = false;
-  const base = RARE.has(w.sp.id) ? .22 : .4, chance = clamp(base + (w.fed ? .25 : 0) + (useGreat ? .18 : 0) + (w.weak ? .5 : 0), .1, .95), el = document.createElement('div'); el.className = 'wball'; if (useGreat) el.style.background = 'linear-gradient(#3b7fe6 0 42%,#222 42% 58%,#f4f4f4 58%)'; ROOT.append(el);
+async function encThrow(kind = 'ball') {
+  const w = ENC.w; if (ballCount(kind) <= 0) return; if (kind === 'great') P.great--; else if (kind === 'ultra') P.ultra--; else P.balls--; hud(); snd('shot'); const E = ENC; $('dlg').style.display = 'none'; $('acts').style.display = 'none'; typing = null; E.hostile = false;
+  const chance = catchP(w, kind), el = document.createElement('div'); el.className = 'wball'; if (kind !== 'ball') el.style.background = `linear-gradient(${kind === 'great' ? '#3b7fe6' : '#3a3a44'} 0 42%,#222 42% 58%,#f4f4f4 58%)`; ROOT.append(el);
   const [x0, y0] = [P.x - cam.x, P.y - cam.y - 40], [x1, y1] = [w.x - cam.x, w.y - cam.y - 28];
   await el.animate([{ transform: `translate(${x0}px,${y0}px) rotate(0)` }, { transform: `translate(${(x0 + x1) / 2}px,${Math.min(y0, y1) - 80}px) rotate(360deg)` }, { transform: `translate(${x1}px,${y1}px) rotate(720deg)` }], { duration: 650, fill: 'forwards', easing: 'ease-out' }).finished;
   w.hide = true; for (let i = 0; i < 3; i++) await el.animate([{ transform: `translate(${x1}px,${y1}px) rotate(0)` }, { transform: `translate(${x1}px,${y1}px) rotate(30deg)` }, { transform: `translate(${x1}px,${y1}px) rotate(-30deg)` }, { transform: `translate(${x1}px,${y1}px) rotate(0)` }], { duration: 650, fill: 'forwards' }).finished;
-  if (Math.random() < chance) { P.party.add(w.sp.id); w.gone = true; ENC = null; toast('GOTCHA!  ' + w.sp.n.toUpperCase()); msg(`You caught ${w.sp.n}!`, '#9fe8a0'); partyUi(); questEvent('catch', w.sp.id); await el.animate([{ transform: `translate(${x1}px,${y1}px) scale(1)`, opacity: 1 }, { transform: `translate(${x1}px,${y1}px) scale(2.2)`, opacity: 0 }], { duration: 600, fill: 'forwards' }).finished; el.remove(); }
-  else { el.remove(); w.hide = false; toast('IT BROKE FREE!'); ENC = E; if (w.sp.tp === 'aggressive' && !w.calm) { E.hostile = true; E.t = 2; } encDialog('It broke free!'); }
+  if (Math.random() < chance) { P.party.add(w.sp.id); P.seen.add(w.sp.id); snd('chime'); w.gone = true; ENC = null; toast('GOTCHA!  ' + w.sp.n.toUpperCase()); msg(`You caught ${w.sp.n}!`, '#9fe8a0'); partyUi(); questEvent('catch', w.sp.id); await el.animate([{ transform: `translate(${x1}px,${y1}px) scale(1)`, opacity: 1 }, { transform: `translate(${x1}px,${y1}px) scale(2.2)`, opacity: 0 }], { duration: 600, fill: 'forwards' }).finished; el.remove(); unlockCatch(w.sp); }
+  else { el.remove(); w.hide = false; if (Math.random() < tierOf(w.sp).flee) { toast('IT FLED!'); msg(`${w.sp.n} slipped away.`, '#ff9a8a'); snd('hit'); w.gone = true; ENC = null; closeDlg(); return; } toast('IT BROKE FREE!'); if (w.weak) { w.hold = false; w.cool = 60; w.st = 'flee'; w.t = 2.5; w.tx = w.x + (w.x < P.x ? -1 : 1) * 320; w.ty = w.y; ENC = null; closeDlg(); msg(`${w.sp.n} is worn out and runs off.`, '#ff9a8a'); return; } ENC = E; if (w.sp.tp === 'aggressive' && !w.calm) { E.hostile = true; E.t = 2; } encDialog('It broke free!'); }
 }
-function partyUi() { $('partyList').innerHTML = P.party.size ? [...P.party].map(id => `<img title="${(SP.find(s => s.id === id) || {}).n || id}" src="${portrait(id)}">`).join('') : 'none yet.'; }
+// a catch unlocks the fighter for the whole game; one you already own pays Research points instead
+function unlockCatch(sp) {
+  const t = tierOf(sp);
+  if (PROG.grant(sp.id)) { snd('chime'); say('NEW FIGHTER', por(sp.id), `${sp.n} is unlocked! You can now fight with it in battles, tournaments and challenges.`, `${t.nm} catch`, [['OK', 'ok', closeDlg]]); }
+  else { PROG.add(t.pts); msg(`${sp.n} was already unlocked: +${t.pts} Research points`, '#ffe27a'); }
+}
+// tap a Pokémon in the pause menu to have it walk behind you; it also becomes your fighter when you own it in the Research tree
+const nameOf = id => { const d = dexById(id); return d ? nm(d.name) : String(id); };
+function partyUi() {
+  const ids = [selYou, ...[...P.party].filter(i => i !== selYou)], cur = FID || selYou;
+  $('partyList').innerHTML = ids.map(id => `<img data-id="${id}" class="${id === cur ? 'cur' : ''}" title="${nameOf(id)}" src="${por(id)}">`).join('');
+  $('partyList').querySelectorAll('img').forEach(im => im.onclick = () => pickFollower(+im.dataset.id));
+}
+function pickFollower(id) { FID = id; const mine = owns(id); if (mine) selYou = id; if (!has8(id)) return; FOLLOW = mkFollow(); partyUi(); toast(mine ? nameOf(id).toUpperCase() + ' IS NOW YOUR FIGHTER' : nameOf(id).toUpperCase() + ' FOLLOWS YOU'); saveNow(); }
 // the real match: the game's own 1v1, run through its challenge system (CHL.startWorld) so there is no second page
 let fightCb = null;
-function realFight(foe, diff, cb) { FIGHTING = true; fightCb = cb; saveNow(); CHL.startWorld(+foe, diff); }
+function realFight(foe, diff, cb) { FIGHTING = true; fightCb = cb; saveNow(); const th = ARENA; ARENA = null; CHL.startWorld(+foe, diff, th); }
+// the arena follows the place and the hour: caves, ice, desert, the sea, towns, and the night
+const ARENAS = { 0: ['water', 'sea'], 1: ['beach', 'palmcove'], 2: ['meadow', 'ranch', 'glade'], 3: ['forest', 'glade'], 4: ['desert', 'redcanyon', 'canyon'], 5: ['ice', 'frozenlake'], 6: ['forest', 'storm'], 7: ['cliffs', 'crystalcave'] };
+function arenaFor(w) {
+  const x = w ? w.x : P.x, y = w ? w.y : P.y; let pool;
+  if (w && w.ghost) pool = ['night', 'ruins', 'shrine']; else if (w && w.den && w.den.k === 'cave') pool = ['cave', 'crystalcave']; else if (w && w.water) pool = ARENAS[0]; else if (inTown(P.x, P.y)) pool = ['plaza', 'city']; else pool = ARENAS[BIO[clamp(Math.floor(y / TS), 0, HT - 1) * WT + clamp(Math.floor(x / TS), 0, WT - 1)]] || ARENAS[2];
+  if (isNight() && !pool.includes('night') && Math.random() < .5) pool = pool.concat('night'); return pick(pool);
+}
 function fightDone(win, left) { if (!FIGHTING) return; FIGHTING = false; const cb = fightCb; fightCb = null; showScreen('worldPane'); if (cb) cb(!!win && !left); }
 // dying
 function die() {
@@ -290,12 +339,13 @@ function die() {
 function respawn() {
   const T = P.last >= 0 && TOWNS[P.last] ? TOWNS[P.last] : TOWNS[0]; P.coins = Math.floor(P.coins * .7); P.hp = P.max; P.x = T.doors.center.x; P.y = T.doors.center.y + 70; P.dead = 0; WILD = []; $('fade').style.opacity = 0; hud(); msg('You woke up at the healing house in ' + T.n + '.', '#ffe27a');
 }
-function usePotion() { if (P.potions <= 0 || P.hp >= P.max || P.dead) return; P.potions--; P.hp = Math.min(P.max, P.hp + 60); hud(); msg('You used a Potion. +60 HP', '#9fe8a0'); }
+function usePotion() { if (P.potions <= 0 || P.hp >= P.max || P.dead) return; P.potions--; P.hp = Math.min(P.max, P.hp + 60); hud(); snd('ui'); msg('You used a Potion. +60 HP', '#9fe8a0'); }
 // ---------------------------------------------------------------- shops, healing, quests
-const SHOP = [{ id: 'ball', n: 'Poke Ball', p: 20, ic: () => BALLIMG.red, d: 'catch chance 40%' }, { id: 'great', n: 'Great Ball', p: 60, ic: () => BALLIMG.blue, d: 'catches better' }, { id: 'potion', n: 'Potion', p: 30, ic: () => IMG.item0_0.src, d: 'heals 60 HP (press Q)' }, { id: 'berry', n: 'Oran Berry', p: 15, ic: () => IMG.item1_4.src, d: 'calms a wild Pokémon' }, { id: 'repel', n: 'Repel', p: 50, ic: () => IMG.item0_2.src, d: 'no attacks for 90 s' }, { id: 'map', n: 'Town Map', p: 120, ic: () => IMG.item0_3.src, d: 'reveals the whole map' }];
+const SHOP = [{ id: 'ball', n: 'Poke Ball', p: 20, ic: () => BALLIMG.red, d: 'standard catch chance' }, { id: 'great', n: 'Great Ball', p: 60, ic: () => BALLIMG.blue, d: 'catch chance x1.5' }, { id: 'ultra', n: 'Ultra Ball', p: 150, ic: () => BALLIMG.ultra, d: 'catch chance x2.2 (big towns, merchant)' }, { id: 'potion', n: 'Potion', p: 30, ic: () => IMG.item0_0.src, d: 'heals 60 HP (press Q)' }, { id: 'berry', n: 'Oran Berry', p: 15, ic: () => IMG.item1_4.src, d: 'calms a wild Pokémon' }, { id: 'repel', n: 'Repel', p: 50, ic: () => IMG.item0_2.src, d: 'no attacks for 90 s' }, { id: 'map', n: 'Town Map', p: 120, ic: () => IMG.item0_3.src, d: 'reveals the whole map' }];
 function openShop(disc) {
   const h = hourNow(); if (!disc && (h < 7 || h >= 21)) { say('Shopkeeper', 'girl', 'We are closed. Come back at 7 in the morning!', '', [['OK', '', closeDlg]]); return; }
-  const el = $('shop'); el.style.display = 'block'; const draw = () => { el.innerHTML = `<h3>${disc ? 'TRAVELLING MERCHANT  -25%' : 'POKE MART'}  <span style="float:right">coins ${P.coins}</span></h3>` + SHOP.map(s => { const p = Math.round(s.p * (disc ? .75 : 1)); return `<div class="row"><img src="${s.ic()}"><span class="nm">${s.n}</span><span class="ds">${s.d}</span><span class="pr">${p}c</span><button class="b ${P.coins >= p ? 'ok' : 'dim'}" data-i="${s.id}">BUY</button></div>`; }).join('') + '<div style="margin-top:8px"><button class="b" id="w_shopx">CLOSE</button></div>'; $('shopx').onclick = () => { el.style.display = 'none'; }; el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const s = SHOP.find(x => x.id === b.dataset.i), p = Math.round(s.p * (disc ? .75 : 1)); if (P.coins < p) return; P.coins -= p; if (s.id === 'ball') P.balls++; else if (s.id === 'great') P.great++; else if (s.id === 'potion') P.potions++; else if (s.id === 'berry') P.berries++; else if (s.id === 'repel') P.repel = 90; else if (s.id === 'map') { P.map = 1; revealAll(); } hud(); draw(); }); }; draw();
+  const near = TOWNS.reduce((b, t) => Math.hypot(t.X - P.x, t.Y - P.y) < Math.hypot(b.X - P.x, b.Y - P.y) ? t : b, TOWNS[0]), big = near.i % 3 === 0; // only every third town (the big ones) stocks Ultra Balls
+  const el = $('shop'); el.style.display = 'block'; const draw = () => { el.innerHTML = `<h3>${disc ? 'TRAVELLING MERCHANT  -25%' : 'POKE MART'}  <span style="float:right">coins ${P.coins}</span></h3>` + SHOP.filter(s => s.id !== 'ultra' || disc || big).map(s => { const p = Math.round(s.p * (disc ? .75 : 1)); return `<div class="row"><img src="${s.ic()}"><span class="nm">${s.n}</span><span class="ds">${s.d}</span><span class="pr">${p}c</span><button class="b ${P.coins >= p ? 'ok' : 'dim'}" data-i="${s.id}">BUY</button></div>`; }).join('') + '<div style="margin-top:8px"><button class="b" id="w_shopx">CLOSE</button></div>'; $('shopx').onclick = () => { el.style.display = 'none'; }; el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const s = SHOP.find(x => x.id === b.dataset.i), p = Math.round(s.p * (disc ? .75 : 1)); if (P.coins < p) return; P.coins -= p; if (s.id === 'ball') P.balls++; else if (s.id === 'great') P.great++; else if (s.id === 'ultra') P.ultra++; else if (s.id === 'potion') P.potions++; else if (s.id === 'berry') P.berries++; else if (s.id === 'repel') P.repel = 90; else if (s.id === 'map') { P.map = 1; revealAll(); } hud(); snd('ui'); draw(); }); }; draw();
 }
 function heal(T) {
   P.hp = P.max; P.last = T.i; hud(); toast('FULLY HEALED'); const far = TOWNS.filter(t => t.hv && t !== T).length;
@@ -304,12 +354,19 @@ function heal(T) {
 // fast travel from a healing house to any town already visited; the fare grows with the distance
 function openTravel(from) {
   const el = $('shop'), list = TOWNS.filter(t => t.hv && t !== from).sort((a, b) => Math.hypot(a.cx - from.cx, a.cy - from.cy) - Math.hypot(b.cx - from.cx, b.cy - from.cy)); el.style.display = 'block';
-  const draw = () => { el.innerHTML = `<h3>FAST TRAVEL  <span style="float:right">coins ${P.coins}</span></h3>` + list.map(t => { const c = 10 + Math.round(Math.hypot(t.cx - from.cx, t.cy - from.cy) * 1.2); return `<div class="row"><span class="nm">${t.n}</span><span class="ds">${Math.round(Math.hypot(t.cx - from.cx, t.cy - from.cy))} tiles away</span><span class="pr">${c}c</span><button class="b ${P.coins >= c ? 'ok' : 'dim'}" data-t="${t.i}" data-c="${c}">GO</button></div>`; }).join('') + '<div style="margin-top:8px"><button class="b" id="w_shopx">CLOSE</button></div>'; $('shopx').onclick = () => { el.style.display = 'none'; }; el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = TOWNS[+b.dataset.t], c = +b.dataset.c; if (P.coins < c) return; P.coins -= c; el.style.display = 'none'; P.x = t.doors.center.x; P.y = t.doors.center.y + 90; P.last = t.i; WILD = []; FOLLOW = mkFollow(); reveal(t.cx, t.cy, 10); hud(); toast('ARRIVED IN ' + t.n.toUpperCase()); saveNow(); }); }; draw();
+  const draw = () => { el.innerHTML = `<h3>FAST TRAVEL  <span style="float:right">coins ${P.coins}</span></h3>` + list.map(t => { const c = 10 + Math.round(Math.hypot(t.cx - from.cx, t.cy - from.cy) * 1.2); return `<div class="row"><span class="nm">${t.n}</span><span class="ds">${Math.round(Math.hypot(t.cx - from.cx, t.cy - from.cy))} tiles away</span><span class="pr">${c}c</span><button class="b ${P.coins >= c ? 'ok' : 'dim'}" data-t="${t.i}" data-c="${c}">GO</button></div>`; }).join('') + '<div style="margin-top:8px"><button class="b" id="w_shopx">CLOSE</button></div>'; $('shopx').onclick = () => { el.style.display = 'none'; }; el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = TOWNS[+b.dataset.t], c = +b.dataset.c; if (P.coins < c) return; P.coins -= c; el.style.display = 'none'; P.x = t.doors.center.x; P.y = t.doors.center.y + 90; P.last = t.i; WILD = []; FOLLOW = mkFollow(); reveal(t.cx, t.cy, 10); hud(); snd('tele'); toast('ARRIVED IN ' + t.n.toUpperCase()); saveNow(); }); }; draw();
 }
-const QT = [() => { const s = pick(SP.filter(s => s.w >= 5)); return { k: 'catch', id: s.id, need: 1, have: 0, txt: `Catch a ${s.n}`, rw: 70 }; }, () => ({ k: 'berry', need: 3, have: 0, txt: 'Feed 3 berries to wild Pokémon', rw: 50 }), () => ({ k: 'win', need: 2, have: 0, txt: 'Win 2 wild fights', rw: 90 }), () => { const t = pick(TOWNS.slice(1)); return { k: 'visit', tw: t.i, need: 1, have: 0, txt: `Reach ${t.n}`, rw: 60 }; }];
-function questEvent(k, id) { for (const q of QUESTS) { if (q.done) continue; if ((q.k === k && (k !== 'catch' || q.id === id)) || (q.k === 'visit' && k === 'visit' && q.tw === id)) { q.have++; if (q.have >= q.need) { q.done = true; P.coins += q.rw; hud(); toast(`QUEST DONE  +${q.rw} COINS`); msg('Quest complete: ' + q.txt, '#ffe27a'); } } } }
+const QT = [() => { const s = pick(SP.filter(s => s.w >= 5)); return { k: 'catch', id: s.id, need: 1, have: 0, txt: `Catch a ${s.n}`, rw: 70 }; }, () => ({ k: 'berry', need: 3, have: 0, txt: 'Feed 3 berries to wild Pokémon', rw: 50 }), () => ({ k: 'win', need: 2, have: 0, txt: 'Win 2 wild fights', rw: 90 }), () => { const t = pick(TOWNS.slice(1)); return { k: 'visit', tw: t.i, need: 1, have: 0, txt: `Reach ${t.n}`, rw: 60 }; },
+  () => { const tys = [...new Set(SP.flatMap(s => (dexById(s.id) || { types: [] }).types))], ty = pick(tys); return { k: 'catchtype', ty, need: 1, have: 0, txt: `Catch a ${ty}-type Pokémon`, rw: 80 }; }, () => ({ k: 'winnight', need: 2, have: 0, txt: 'Win 2 fights at night', rw: 110 }), () => ({ k: 'fish', need: 2, have: 0, txt: 'Fish up 2 Pokémon', rw: 60 }), () => ({ k: 'discover', need: 3, have: 0, txt: 'Discover 3 new towns', rw: 100 })];
+function questEvent(k, id) {
+  for (const q of QUESTS) {
+    if (q.done) continue;
+    const hit = q.k === 'catch' ? k === 'catch' && q.id === id : q.k === 'catchtype' ? k === 'catch' && ((dexById(id) || { types: [] }).types || []).includes(q.ty) : q.k === 'visit' ? k === 'visit' && q.tw === id : q.k === 'discover' ? k === 'visit' : q.k === 'winnight' ? k === 'win' && isNight() : q.k === k;
+    if (hit) { q.have++; if (q.have >= q.need) { q.done = true; P.coins += q.rw; hud(); snd('chime'); toast(`QUEST DONE  +${q.rw} COINS`); msg('Quest complete: ' + q.txt, '#ffe27a'); } }
+  }
+}
 function board() { if (QUESTS.filter(q => !q.done).length < 3) { const q = pick(QT)(); QUESTS.push(q); msg('New quest: ' + q.txt, '#ffe27a'); } const act = QUESTS.filter(q => !q.done); say('Quest board', 'warrior', act.length ? act.map(q => `${q.txt} (${q.have}/${q.need}, ${q.rw}c)`).join('   ') : 'No open quests.', 'finished quests pay out at once', [['CLOSE', '', closeDlg]]); }
-function trainerDialog(n) { say(n.name, n.por, 'Hey you! Trainers meet on the road. One fight!', `Reward 60 coins   ${n.team.n}`, [['FIGHT', 'go', () => { closeDlg(); realFight(String(n.team.id), n.team.d, win => { if (win) { n.beaten = true; P.coins += 60; P.wins++; hud(); toast('YOU WON!  +60 COINS'); questEvent('win'); } else { hurt(15); n.chasing = false; } }); }], ['NOT NOW', '', () => { n.beaten = true; closeDlg(); msg('The trainer lets you go.', '#ddd'); }]]); }
+function trainerDialog(n) { say(n.name, n.por, 'Hey you! Trainers meet on the road. One fight!', `Reward 60 coins   ${n.team.n}`, [['FIGHT', 'go', () => { closeDlg(); ARENA = arenaFor(null); realFight(String(n.team.id), n.team.d, win => { if (win) { n.beaten = true; P.coins += 60; P.wins++; hud(); toast('YOU WON!  +60 COINS'); questEvent('win'); } else { hurt(15); n.chasing = false; } }); }], ['NOT NOW', '', () => { n.beaten = true; closeDlg(); msg('The trainer lets you go.', '#ddd'); }]]); }
 // ---------------------------------------------------------------- random events
 function eventTick(dt) {
   EVENTS.next -= dt; if (weather.id === 'rain') { weather.t -= dt; if (weather.t <= 0) { weather.id = 'clear'; msg('The rain stops.', '#9fe8ff'); } }
@@ -326,6 +383,22 @@ function eventTick(dt) {
   else if (ev === 'flock') { EVENTS.flock = { x: P.x - 700, y: P.y - 140 }; msg('A flock of Pidgey flies overhead.', '#ddd'); }
 }
 const compass = (dx, dy) => (Math.abs(dy) > Math.abs(dx) * .5 ? (dy < 0 ? 'north' : 'south') : '') + (Math.abs(dx) > Math.abs(dy) * .5 ? (dx < 0 ? 'west' : 'east') : '');
+// a rare wanderer: at most one on the map, 7-15 minutes apart, gone for good once it flees or is caught
+function spawnWanderer() {
+  const sp = weightedBy(WANDERERS, s => s.ww), bio = BYTYPE[sp.ty] || [2], wat = bio === 'water';
+  for (let i = 0; i < 40; i++) {
+    const a = rnd(0, 6.283), d = rnd(650, 1500), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d * .8; if (x < 100 || y < 100 || x > WW - 100 || y > WH - 100 || inTown(x, y)) continue;
+    if (wat ? !waterAt(x, y) : blocked(x, y) || !bio.includes(BIO[Math.floor(y / TS) * WT + Math.floor(x / TS)])) continue;
+    const w = mkWild(sp, x, y); w.wander = true; w.rare = true; w.life = 420; w.hab = 'RARE WANDERER'; if (wat) w.water = true; WILD.push(w); WAN.w = w; WAN.near = false;
+    msg('A rare Pokémon has appeared ' + (compass(x - P.x, y - P.y) ? 'to the ' + compass(x - P.x, y - P.y) : 'nearby') + '!', '#ffd34d'); snd('chime'); return true;
+  }
+  return false;
+}
+function wanderTick(dt) {
+  const w = WAN.w; if (w && w.gone) { WAN.w = null; WAN.next = rnd(420, 900); return; }
+  if (w) { if (!WAN.near && Math.hypot(w.x - P.x, w.y - P.y) < 700) { WAN.near = true; msg('You sense something rare nearby!', '#ffd34d'); } return; }
+  WAN.next -= dt; if (WAN.next <= 0 && !P.dead && !inTown(P.x, P.y) && !dlgOpen()) { if (!spawnWanderer()) WAN.next = 5; }
+}
 // ---------------------------------------------------------------- map memory
 let miniBase, fog, fogG;
 function makeMini() {
@@ -337,11 +410,14 @@ function drawMini(c, w, h) {
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, w, h); g.drawImage(miniBase, 0, 0, w, h); g.drawImage(fog, 0, 0, w, h); const sx = w / WT, sy = h / HT;
   for (const T of TOWNS) if (P.map || T.hv) { g.fillStyle = '#fff'; g.fillRect(T.cx * sx - 2, T.cy * sy - 2, 5, 5); g.strokeStyle = '#c0361f'; g.strokeRect(T.cx * sx - 2.5, T.cy * sy - 2.5, 6, 6); }
   if (EVENTS.chest && !EVENTS.chest.open) { g.fillStyle = '#ffd34d'; g.fillRect(EVENTS.chest.x / TS * sx - 2, EVENTS.chest.y / TS * sy - 2, 4, 4); }
+  if (WAN.w && !WAN.w.gone && Math.hypot(WAN.w.x - P.x, WAN.w.y - P.y) < 1100 && Math.floor(performance.now() / 300) % 2) { g.fillStyle = '#ffd34d'; g.fillRect(WAN.w.x / TS * sx - 2, WAN.w.y / TS * sy - 2, 5, 5); } // a rare wanderer blinks on the map once you are close
+  if (WP >= 0 && TOWNS[WP]) { const t = TOWNS[WP]; g.strokeStyle = '#37e0ff'; g.lineWidth = 2; g.strokeRect(t.cx * sx - 5, t.cy * sy - 5, 11, 11); g.lineWidth = 1; }
   if (Math.floor(performance.now() / 400) % 2) { g.fillStyle = '#ff3b3b'; g.fillRect(P.x / TS * sx - 2, P.y / TS * sy - 2, 5, 5); }
 }
 // ---------------------------------------------------------------- input and the main loop
 const held = {}, vk = {}; let cam = { x: 0, y: 0 }, goal = null; const stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 };
 let STARTED = false, ROOT = null, built = false, running = false;
+let FID = null, WP = -1; const WAN = { w: null, next: 240, near: false }; const FXA = { snow: 0, sand: 0, fog: 0 }; // FID: follower picked by the player; WP: waypoint town; FXA: how strongly each biome effect is showing
 const active = () => screenName === 'worldPane' && !FIGHTING && STARTED;
 // keys run in the capture phase so the fight's own handlers never see them while the world is open
 addEventListener('keydown', e => { if (!active()) return; const k = e.key.toLowerCase(); e.stopImmediatePropagation(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault(); if (e.repeat) return; if (k === 'escape') { toggleMenu(); return; } if (['e', 'enter', ' '].includes(k)) { act(); return; } if (k === 'q') usePotion(); if (k === 'm') toggleMap(); held[k] = true; goal = null; }, true);
@@ -352,8 +428,8 @@ function nearest() {
   for (const n of NPCS) if (!n.inside && Math.hypot(P.x - n.x, (P.y - n.y) * 1.2) < 52) { if (n.role === 'nurse') return { t: 'E: TALK', fn: () => heal(TOWNS[n.tw]) }; if (n.role === 'shopkeeper' || n.role === 'merchant') return { t: 'E: SHOP', fn: () => n.role === 'merchant' ? openShop(true) : openShop(false) }; if (n.role === 'trainer' && !n.beaten) return { t: 'E: CHALLENGE', fn: () => trainerDialog(n) }; return { t: 'E: TALK', fn: () => say(n.name, n.por || 'girl', n.role === 'traveler' ? pick(GOSSIP) : (isNight() ? 'It is late... you should rest.' : pick(GOSSIP)), '', [['OK', '', closeDlg]]) }; }
   for (const w of WILD) { if (w.gone || w.hold || w.hide || ['perch', 'drop', 'fly', 'emerge'].includes(w.st)) continue; if (w.sp.tp === 'aggressive' && !(w.calm > 0)) continue; if (Math.hypot(P.x - w.x, (P.y - w.y) * 1.2) < (w.water ? 120 : 60)) return { t: 'E: CHALLENGE', fn: () => encounter(w, false) }; }
   for (const w of WILD) if (w.st === 'perch' && !w.gone && !w.hold && Math.hypot(P.x - w.x, P.y - w.y) < 64) return { t: 'E: SHAKE TREE', fn: () => shakeTree(w) };
-  for (const it of ITEMS) if (it.k === 'chest' && !it.open && Math.hypot(P.x - it.x, P.y - it.y) < 50) return { t: 'E: OPEN CHEST', fn: () => { it.open = true; const c = Math.round(rnd(40, 110)); P.coins += c; let extra = ''; if (Math.random() < .6) { P.balls += 2; extra += ' +2 balls'; } if (Math.random() < .4) { P.potions++; extra += ' +1 potion'; } hud(); toast(`CHEST!  +${c} COINS${extra}`); } };
-  const tx0 = Math.floor(P.x / TS), ty0 = Math.floor(P.y / TS); for (let yy = ty0 - 1; yy <= ty0 + 1; yy++) for (let xx = tx0 - 1; xx <= tx0 + 1; xx++) for (const o of OG[yy * WT + xx] || []) if (o.kind === 'berry' && o.fruit && !o.gone && Math.abs(P.x - o.x) < 50 && Math.abs(P.y - o.y) < 40) return { t: 'E: PICK BERRIES', fn: () => { o.fruit = false; const n = 1 + (Math.random() < .5 ? 1 : 0); P.berries += n; hud(); toast(`+${n} ORAN BERRY`); setTimeout(() => o.fruit = true, 60000); } };
+  for (const it of ITEMS) if (it.k === 'chest' && !it.open && Math.hypot(P.x - it.x, P.y - it.y) < 50) return { t: 'E: OPEN CHEST', fn: () => { it.open = true; const c = Math.round(rnd(40, 110)); P.coins += c; let extra = ''; if (Math.random() < .6) { P.balls += 2; extra += ' +2 balls'; } if (Math.random() < .4) { P.potions++; extra += ' +1 potion'; } hud(); snd('chime'); toast(`CHEST!  +${c} COINS${extra}`); } };
+  const tx0 = Math.floor(P.x / TS), ty0 = Math.floor(P.y / TS); for (let yy = ty0 - 1; yy <= ty0 + 1; yy++) for (let xx = tx0 - 1; xx <= tx0 + 1; xx++) for (const o of OG[yy * WT + xx] || []) if (o.kind === 'berry' && o.fruit && !o.gone && Math.abs(P.x - o.x) < 50 && Math.abs(P.y - o.y) < 40) return { t: 'E: PICK BERRIES', fn: () => { o.fruit = false; const n = 1 + (Math.random() < .5 ? 1 : 0); P.berries += n; hud(); snd('leaf'); toast(`+${n} ORAN BERRY`); setTimeout(() => o.fruit = true, 60000); } };
   if (!FISH && !inTown(P.x, P.y)) { const sp = fishSpot(); if (sp) return { t: 'E: FISH', fn: () => fish(sp) }; }
   return null;
 }
@@ -365,25 +441,25 @@ function fish(sp) {
   setTimeout(() => {
     FISH = false; if (P.dead || dlgOpen() || ENC) return; if (Math.random() < .25) { msg('Nothing bit.', '#ddd'); return; }
     const pond = PONDM[Math.floor(sp.y / TS) * WT + Math.floor(sp.x / TS)], night = isNight(), pool = SP.filter(s => s.h.includes(pond ? 'P' : 'S') && isNightSp(s, night)); if (!pool.length) return;
-    const w = mkWild(weighted(pool), sp.x, sp.y); w.water = true; w.hab = pond ? 'POND' : 'SEA'; WILD.push(w); toast('SOMETHING BIT!'); encounter(w, false);
+    const w = mkWild(weighted(pool), sp.x, sp.y); w.water = true; w.hab = pond ? 'POND' : 'SEA'; WILD.push(w); toast('SOMETHING BIT!'); questEvent('fish'); encounter(w, false);
   }, rnd(1800, 4200));
 }
 function act() { if (dlgOpen()) return; const n = nearest(); n && n.fn(); }
 function startWorld(sv) {
-  if (sv) SEED = sv.seed; genWorld(); makeMini(); genNpcs(); WILD = []; ITEMS = []; QUESTS = []; EVENTS = { next: 25, merchant: null, flock: null, chest: null }; weather = { id: 'clear', t: 0 }; T = 0; ENC = null; Object.assign(P, { hp: 100, coins: 60, balls: 5, great: 0, potions: 2, berries: 3, repel: 0, map: 0, dead: 0, deaths: 0, wins: 0, last: 0 }); P.party = new Set();
+  if (sv) SEED = sv.seed; genWorld(); makeMini(); genNpcs(); WILD = []; ITEMS = []; QUESTS = []; EVENTS = { next: 25, merchant: null, flock: null, chest: null }; weather = { id: 'clear', t: 0 }; T = 0; ENC = null; Object.assign(P, { hp: 100, coins: 60, balls: 5, great: 0, ultra: 0, potions: 2, berries: 3, repel: 0, map: 0, dead: 0, deaths: 0, wins: 0, last: 0 }); P.party = new Set(); P.seen = new Set(); FID = null; WP = -1; WAN.w = null; WAN.next = 240;
   const T0 = TOWNS[0]; P.x = T0.doors.center.x; P.y = T0.doors.center.y + 90; T0.hv = 1; reveal(T0.cx, T0.cy, 12); hud(); partyUi();
   for (let i = 0; i < 200; i++) { const x = rnd(120, WW - 120), y = rnd(120, WH - 120); if (!blocked(x, y) && !inTown(x, y)) ITEMS.push({ k: 'item', type: pick(['coin', 'coin', 'coin', 'ball', 'ball', 'potion']), x, y }); }
   if (sv) applySave(sv); FOLLOW = mkFollow(); hud(); partyUi();
   msg(sv ? 'Welcome back! The world is just as you left it.' : 'Welcome to ' + T0.n + '! Explore, fight, catch.', '#ffe27a');
 }
-// the follower is the fighter chosen on the title screen
-function mkFollow() { const id = has8(selYou) ? selYou : 25, p = dexById(id); return { id, key: p ? p.name : 'pikachu', trail: [], at: 0, face: 1, row: 0, x: P.x - 30, y: P.y }; }
+// the follower is the fighter chosen on the title screen, or any Pokémon picked in the pause menu
+function mkFollow() { const want = FID || selYou, id = has8(want) ? want : 25, p = dexById(id); return { id, key: p ? p.name : 'pikachu', trail: [], at: 0, face: 1, row: 0, x: P.x - 30, y: P.y }; }
 const SAVE = 'pf_world', hasSave = () => { try { return !!localStorage.getItem(SAVE); } catch (e) { return false; } };
 function saveNow() {
-  if (!STARTED || !fog) return; try { localStorage.setItem(SAVE, JSON.stringify({ v: 1, seed: SEED, T, style: STYLE, hv: TOWNS.map(t => t.hv), q: QUESTS, fog: fog.toDataURL(), P: { hp: P.hp, coins: P.coins, balls: P.balls, great: P.great, potions: P.potions, berries: P.berries, map: P.map, deaths: P.deaths, wins: P.wins, last: P.last, x: P.x, y: P.y, party: [...P.party] } })); } catch (e) { }
+  if (!STARTED || !fog) return; try { localStorage.setItem(SAVE, JSON.stringify({ v: 1, seed: SEED, T, style: STYLE, fid: FID, wp: WP, hv: TOWNS.map(t => t.hv), q: QUESTS, fog: fog.toDataURL(), P: { hp: P.hp, coins: P.coins, balls: P.balls, great: P.great, ultra: P.ultra, potions: P.potions, berries: P.berries, map: P.map, deaths: P.deaths, wins: P.wins, last: P.last, x: P.x, y: P.y, party: [...P.party], seen: [...P.seen] } })); } catch (e) { }
 }
 function applySave(sv) {
-  T = sv.T || 0; Object.assign(P, sv.P, { dead: 0, repel: 0 }); P.party = new Set(sv.P.party || []); QUESTS = sv.q || []; TOWNS.forEach((t, i) => t.hv = (sv.hv || [])[i] || 0); if (sv.style) STYLE = sv.style;
+  T = sv.T || 0; Object.assign(P, sv.P, { dead: 0, repel: 0, ultra: sv.P.ultra || 0 }); P.party = new Set(sv.P.party || []); P.seen = new Set(sv.P.seen || sv.P.party || []); FID = sv.fid || null; WP = sv.wp == null ? -1 : sv.wp; QUESTS = sv.q || []; TOWNS.forEach((t, i) => t.hv = (sv.hv || [])[i] || 0); if (sv.style) STYLE = sv.style;
   if (sv.fog) { const im = new Image(); im.onload = () => { fogG.clearRect(0, 0, WT, HT); fogG.drawImage(im, 0, 0); }; im.src = sv.fog; }
 }
 let saveT = 15;
@@ -408,7 +484,10 @@ function frame(t) {
   if (!P.dead) { if (ENC && ENC.hostile && !fightOpen() && $('dlg').style.display === 'block') { ENC.t -= dt; if (ENC.t <= 0) { const d = Math.round(ENC.w.sp.pw * rnd(.75, 1.25)); hurt(d); ENC.t = 3.4; if (!P.dead && ENC) encDialog(`It hit you for ${d}!`); } } }
   // the world
   if (!busy) { for (const n of NPCS) npcStep(n, dt); for (const w of WILD) wildStep(w, dt); WILD = WILD.filter(w => !w.gone); denTick(dt); if (!ENC && Math.random() < dt * 1.2) spawnWild(); }
-  eventTick(dt); NPCS = NPCS.filter(n => !n.gone);
+  eventTick(dt); wanderTick(dt); NPCS = NPCS.filter(n => !n.gone);
+  { const hb = BIO[clamp(Math.floor(P.y / TS), 0, HT - 1) * WT + clamp(Math.floor(P.x / TS), 0, WT - 1)]; for (const [k, on] of [['snow', hb === 5], ['sand', hb === 4 && !isNight()], ['fog', hb === 6]]) FXA[k] = clamp(FXA[k] + (on ? dt : -dt) * .6, 0, 1); }
+  for (const w of WILD) if (!w.gone && !w.hide && !P.seen.has(w.sp.id) && Math.abs(w.x - P.x) < 480 && Math.abs(w.y - P.y) < 260) { P.seen.add(w.sp.id); msg('Pokédex: ' + w.sp.n + ' spotted', '#bfe8ff'); }
+  if (WP >= 0 && TOWNS[WP] && Math.hypot(TOWNS[WP].X - P.x, TOWNS[WP].Y - P.y) < 320) { msg('You reached ' + TOWNS[WP].n + '.', '#37e0ff'); snd('chime'); WP = -1; }
   if (!busy) for (const it of ITEMS.slice()) if (it.k === 'item' && Math.hypot(P.x - it.x, P.y - it.y) < 26) { ITEMS.splice(ITEMS.indexOf(it), 1); if (it.type === 'coin') { const c = Math.round(rnd(5, 15)); P.coins += c; toast('+' + c + ' COINS'); } else if (it.type === 'ball') { P.balls++; toast('+1 POKE BALL'); } else { P.potions++; toast('+1 POTION'); } hud(); }
   ITEMS = ITEMS.filter(i => !i.gone);
   // follower: your Pokémon walks a little behind
@@ -419,7 +498,7 @@ function frame(t) {
 }
 function draw() {
   g.imageSmoothingEnabled = false; g.clearRect(0, 0, 960, 480); const ox = cam.x, oy = cam.y, tx0 = Math.floor(ox / TS), ty0 = Math.floor(oy / TS);
-  for (let ty = ty0; ty <= ty0 + 9; ty++) for (let tx = tx0; tx <= tx0 + 17; tx++) { if (tx < 0 || ty < 0 || tx >= WT || ty >= HT) continue; const k = ty * WT + tx, b = BIO[k], r = ROAD[k], set = r === 2 ? TV.bridge : r ? (b === 4 || b === 1 || b === 5 ? TV.roadAlt : TV.road) : TV[b], v = set[Math.floor(h2(tx, ty, 5) * set.length)]; g.drawImage(v, tx * TS - ox, ty * TS - oy); }
+  for (let ty = ty0; ty <= ty0 + 9; ty++) for (let tx = tx0; tx <= tx0 + 17; tx++) { if (tx < 0 || ty < 0 || tx >= WT || ty >= HT) continue; const k = ty * WT + tx, b = BIO[k], r = ROAD[k], set = r === 2 ? TV.bridge : r ? (b === 4 || b === 1 || b === 5 ? TV.roadAlt : TV.road) : TV[b], v = set[Math.floor(h2(tx, ty, 5) * set.length)]; g.drawImage(v, tx * TS - Math.round(ox), ty * TS - Math.round(oy)); }
   const list = [];
   for (let ty = ty0 - 1; ty <= ty0 + 13; ty++) for (let tx = tx0 - 3; tx <= tx0 + 19; tx++) { const L = OG[ty * WT + tx]; if (L) for (const o of L) list.push({ y: o.y, o }); }
   for (const n of NPCS) if (!n.inside) list.push({ y: n.y, n }); for (const w of WILD) if (!w.hide) list.push({ y: w.y, w }); for (const it of ITEMS) list.push({ y: it.y, it }); list.push({ y: P.y, hero: true }); if (FOLLOW && !P.dead) list.push({ y: FOLLOW.y, fol: true });
@@ -431,9 +510,14 @@ function draw() {
   }
   if (EVENTS.flock) { for (let i = 0; i < 6; i++) { const fx = EVENTS.flock.x - i * 46 - ox, fy = EVENTS.flock.y + Math.sin(i * 1.7 + T) * 24 - oy; if (has8(16)) drawP8(g, 16, 'Walk', T * 60 + i * 7, 2, fx, fy, 1.2); } }
   // weather, night, light
+  if (FXA.snow > .02) { g.fillStyle = `rgba(255,255,255,${.85 * FXA.snow})`; for (let i = 0; i < 70; i++) { const x = ((h2(i, 1, 3) * 1000 + Math.sin(T * .7 + i) * 28 - T * 16) % 1000 + 1000) % 1000, y = (h2(i, 2, 3) * 560 + T * (38 + (i % 5) * 12)) % 520; g.fillRect(x - 20, y - 20, 2 + i % 3, 2 + i % 3); } }
+  if (FXA.sand > .02) { g.fillStyle = `rgba(214,160,70,${.1 * FXA.sand})`; g.fillRect(0, 0, 960, 480); g.strokeStyle = `rgba(236,196,120,${.5 * FXA.sand})`; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < 40; i++) { const x = ((h2(i, 5, 3) * 1100 + T * 340) % 1100) - 80, y = h2(i, 6, 3) * 480; g.moveTo(x, y); g.lineTo(x + 28, y + 3); } g.stroke(); }
+  if (FXA.fog > .02) { const t = performance.now() / 5000; g.fillStyle = `rgba(150,190,110,${.11 * FXA.fog})`; for (let i = 0; i < 6; i++) { const mx = ((h2(i, 8, 7) * 1300 + t * 40 * (1 + i % 3)) % 1300) - 180, my = 60 + h2(i, 9, 7) * 380; g.beginPath(); g.ellipse(mx, my, 220, 44 + 12 * Math.sin(t * 3 + i), 0, 0, 7); g.fill(); } }
   if (GN.on) { const t = performance.now() / 4000; g.fillStyle = 'rgba(150,120,200,.10)'; for (let i = 0; i < 6; i++) { const mx = ((h2(i, 3, 7) * 1400 + t * 60 * (1 + i % 3)) % 1400) - 220, my = 80 + h2(i, 4, 7) * 360; g.beginPath(); g.ellipse(mx, my, 240, 38 + 14 * Math.sin(t * 3 + i), 0, 0, 7); g.fill(); } }
   if (weather.id === 'rain') { g.fillStyle = 'rgba(20,40,90,.22)'; g.fillRect(0, 0, 960, 480); g.strokeStyle = 'rgba(170,200,255,.55)'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < 90; i++) { const x = (h2(i, 1, 9) * 1100 + T * 160) % 1100 - 100, y = (h2(i, 2, 9) * 600 + T * 520) % 560 - 40; g.moveTo(x, y); g.lineTo(x - 4, y + 12); } g.stroke(); }
   const dk = darkness(); if (dk > .02) { lc.clearRect(0, 0, 960, 480); lc.globalCompositeOperation = 'source-over'; lc.fillStyle = `rgba(8,14,52,${dk})`; lc.fillRect(0, 0, 960, 480); lc.globalCompositeOperation = 'destination-out'; const hole = (x, y, r, a) => { const gr = lc.createRadialGradient(x, y, 2, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); lc.fillStyle = gr; lc.fillRect(x - r, y - r, r * 2, r * 2); }; hole(P.x - ox, P.y - oy - 30, 90, .55); for (const T of TOWNS) for (const o of LAMPS.filter(o => Math.abs(o.x - T.X) < 700 && Math.abs(o.x - P.x) < 700 && Math.abs(o.y - P.y) < 500)) hole(o.x - ox, o.y - oy - 60, 110, .9); lc.globalCompositeOperation = 'source-over'; g.drawImage(lcv, 0, 0); }
+  // pointer to the chosen waypoint town
+  if (WP >= 0 && TOWNS[WP]) { const dx = TOWNS[WP].X - P.x, dy = TOWNS[WP].Y - P.y, d = Math.hypot(dx, dy); if (d > 420) { const a = Math.atan2(dy, dx), ax = 480 + Math.cos(a) * 200, ay = 240 + Math.sin(a) * 125; g.save(); g.translate(ax, ay); g.rotate(a); g.fillStyle = '#37e0ff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(14, 0); g.lineTo(-8, -9); g.lineTo(-8, 9); g.closePath(); g.fill(); g.stroke(); g.restore(); g.font = 'bold 11px monospace'; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 3; const lab = TOWNS[WP].n + ' ' + Math.round(d / TS); g.strokeText(lab, ax - 34, ay + 24); g.fillText(lab, ax - 34, ay + 24); } }
   // pointer to the treasure chest
   if (EVENTS.chest && !EVENTS.chest.open) { const dx = EVENTS.chest.x - P.x, dy = EVENTS.chest.y - P.y, d = Math.hypot(dx, dy); if (d > 300) { const a = Math.atan2(dy, dx); g.save(); g.translate(480 + Math.cos(a) * 190, 240 + Math.sin(a) * 120); g.rotate(a); g.fillStyle = '#ffd34d'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(14, 0); g.lineTo(-8, -9); g.lineTo(-8, 9); g.closePath(); g.fill(); g.stroke(); g.restore(); } }
   if (P.hurtT > 0) { g.fillStyle = `rgba(255,40,40,${P.hurtT * .5})`; g.fillRect(0, 0, 960, 480); }
@@ -448,7 +532,7 @@ function drawWild(w, ox, oy) {
   else { g.fillStyle = `rgba(0,0,0,${wz > 2 ? .16 : .28})`; g.beginPath(); g.ellipse(x, y - 1, r, 4.5, 0, 0, 7); g.fill(); drawCreature(g, sp, w.st, w.at, w.row, x, y - wz); }
   g.globalAlpha = 1; const top = y - wz - (w.water ? 56 : 72);
   if (w.rare || RARE.has(sp.id)) { g.fillStyle = 'rgba(255,230,120,' + (.5 + .4 * Math.sin(performance.now() / 250)) + ')'; g.fillRect(x - 2, top + 6, 4, 4); }
-  if (w.st === 'chase') { g.fillStyle = '#ff3b3b'; g.font = 'bold 22px monospace'; g.fillText('!', x - 4, top + Math.sin(performance.now() / 120) * 3); } else if (w.calm > 0) { g.fillStyle = '#9fe8ff'; g.font = 'bold 14px monospace'; g.fillText('~', x - 3, top); }
+  if (w.st === 'alert') { g.fillStyle = '#ffd34d'; g.font = 'bold 26px monospace'; g.fillText('!', x - 5, top - 4 - Math.abs(Math.sin(performance.now() / 90)) * 5); } else if (w.st === 'chase') { g.fillStyle = '#ff3b3b'; g.font = 'bold 22px monospace'; g.fillText('!', x - 4, top + Math.sin(performance.now() / 120) * 3); } else if (w.calm > 0) { g.fillStyle = '#9fe8ff'; g.font = 'bold 14px monospace'; g.fillText('~', x - 3, top); }
 }
 function drawCave(o, ox, oy) {
   const x = o.x - ox, y = o.y - oy, d = HAB.find(h => h.obj === o), awake = d && d.res && d.res.length && isNight();
@@ -463,7 +547,7 @@ function flipDraw(im, x, y, flip) { const w = im.width * .85, h = im.height * .8
 function drawHero() {
   const x = P.x - cam.x, y = P.y - cam.y; g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x, y - 1, 16, 6, 0, 0, 7); g.fill();
   if (P.dead) { flipDraw(IMG.hero_die, x, y, false); return; }
-  const left = P.dir === 'left', im = P.hurtT > 0 ? IMG.hero_hurt : IMG[`boy_${left ? 'right' : P.dir}_${P.mv ? Math.floor(P.t) % 4 : 0}`]; if (!im || !im.width) return; flipDraw(im, x, y, left && P.hurtT <= 0);
+  const flip = P.dir === 'right', im = P.hurtT > 0 ? IMG.hero_hurt : IMG[`boy_${P.dir === 'left' || flip ? 'right' : P.dir}_${P.mv ? Math.floor(P.t) % 4 : 0}`]; if (!im || !im.width) return; flipDraw(im, x, y, flip && P.hurtT <= 0); // the 'right' sheet shows the hero facing left
 }
 function drawFollower() { if (!FOLLOW || !has8(FOLLOW.id)) return; const x = FOLLOW.x - cam.x, y = FOLLOW.y - cam.y; g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x, y - 1, 20, 6, 0, 0, 7); g.fill(); if (STYLE === 'pdb') drawBw(g, FOLLOW.id, FOLLOW.key, FOLLOW.at, FOLLOW.row, x, y, 1.9, FOLLOW.mv); else drawP8(g, FOLLOW.id, FOLLOW.mv ? 'Walk' : 'Idle', FOLLOW.at, FOLLOW.row, x, y, 1.9); }
 function updateUi() {
@@ -528,7 +612,19 @@ const CSS = `
 #worldPane #w_start{display:flex;z-index:49;background:radial-gradient(110% 90% at 50% -10%,#22337a 0,#0d1330 55%,#070a18 100%)}
 #worldPane .wpick{display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.35);border:2px solid #3a4680;border-radius:12px;padding:8px 14px}
 #worldPane .wpick img{height:84px;image-rendering:pixelated}#worldPane .wpick b{display:block;font:700 18px 'Courier New',monospace;color:#fff}
-#worldPane #w_partyList img{height:46px;image-rendering:pixelated;margin:0 3px;background:rgba(255,255,255,.08);border-radius:6px}
+#worldPane #w_partyList img{height:46px;image-rendering:pixelated;margin:0 3px;background:rgba(255,255,255,.08);border-radius:6px;cursor:pointer}
+#worldPane #w_partyList img.cur{outline:2px solid #ffd34d}
+#worldPane #w_partyList{max-width:700px;display:flex;flex-wrap:wrap;justify-content:center}
+#worldPane .mrow{display:flex;gap:10px}#worldPane .mrow .mbtn{width:235px;height:40px}
+#worldPane #w_dex{z-index:49}
+#worldPane #w_dexInfo{font:700 12px 'Courier New',monospace;color:#9fb4ff}
+#worldPane #w_dexGrid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;width:800px;max-height:262px;overflow:auto}
+#worldPane .dx{background:rgba(255,255,255,.06);border-radius:6px;padding:3px 1px;cursor:pointer;font:700 9px 'Courier New',monospace;color:#6a7399;height:68px;overflow:hidden}
+#worldPane .dx img{height:44px;display:block;margin:0 auto;image-rendering:pixelated}
+#worldPane .dx.sn:not(.ct) img{opacity:.8}
+#worldPane .dx.sn{color:#cfd6f4}#worldPane .dx.ct{color:#9fe8a0;background:rgba(80,200,120,.14)}
+#worldPane .dx i{display:block;height:44px;font:700 24px/44px 'Courier New',monospace;font-style:normal;color:#39406a}
+#worldPane #w_dexDet{min-height:38px;max-width:780px;font:700 12px/1.45 'Courier New',monospace;color:#e8ecf8}
 `;
 function build() {
   if (built) return; built = true; ROOT = document.getElementById('worldPane'); const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
@@ -539,7 +635,8 @@ function build() {
 <div id="w_shop"></div><div id="w_bigmap"><canvas id="w_bm" width="640" height="440"></canvas><div id="w_bmleg"></div></div>
 <div class="wctl" id="w_stick"><i id="w_knob"></i></div><button class="wctl wrb" id="w_actb">A</button><button class="wctl wrb" id="w_runb">RUN</button><button class="wctl wrb" id="w_potb">POT</button><button class="wctl" id="w_menub">MENU</button>
 <div id="w_fade"></div><div id="w_toast"></div>
-<div class="wpan" id="w_menu"><h2>PAUSED</h2><button class="mbtn gold" id="w_mResume">RESUME</button><button class="mbtn" id="w_mStyle"></button><div>YOUR CATCHES</div><div id="w_partyList"></div><button class="mbtn dark" id="w_mExit">SAVE AND EXIT</button></div>
+<div class="wpan" id="w_menu"><h2>PAUSED</h2><div class="mrow"><button class="mbtn gold" id="w_mResume">RESUME</button><button class="mbtn" id="w_mDex">POKEDEX</button></div><div class="mrow"><button class="mbtn" id="w_mStyle"></button><button class="mbtn" id="w_mWp"></button></div><div>YOUR POKEMON  (tap one to walk behind you)</div><div id="w_partyList"></div><button class="mbtn dark" id="w_mExit">SAVE AND EXIT</button></div>
+<div class="wpan" id="w_dex"><h2>POKEDEX</h2><div id="w_dexInfo"></div><div id="w_dexGrid"></div><div id="w_dexDet"></div><button class="mbtn dark" id="w_dexClose">BACK</button></div>
 <div class="wpan" id="w_start"><h2>OPEN WORLD</h2><p id="w_sInfo">A huge generated map: caves, burrows, ponds and trees each hold their own Pokémon, towns to trade and heal in, trainers on the roads, and ghosts after dark.</p><div class="wpick"><img id="w_sImg" alt=""><div><small>YOUR FIGHTER</small><b id="w_sNm"></b></div><button class="b" id="w_sPick">CHANGE</button></div><button class="mbtn gold" id="w_sCont">CONTINUE</button><button class="mbtn" id="w_sNew">NEW WORLD</button><button class="mbtn dark" id="w_sBack">BACK</button></div>`;
   g = $('cv').getContext('2d'); bindUi();
 }
@@ -561,25 +658,41 @@ function bindUi() {
   const press = (id, fn) => $(id).addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); fn(); });
   press('actb', () => act()); press('potb', usePotion); press('runb', () => { P.run = !P.run; $('runb').classList.toggle('sel', P.run); }); press('menub', toggleMenu); press('mini', toggleMap); press('bigmap', toggleMap);
   $('mResume').onclick = toggleMenu; $('mStyle').onclick = () => { STYLE = STYLE === 'pmd' ? 'pdb' : 'pmd'; menuUi(); };
+  $('mDex').onclick = openDex; $('dexClose').onclick = closeDex; $('mWp').onclick = cycleWp;
   $('mExit').onclick = () => { saveNow(); $('menu').style.display = 'none'; STARTED = false; showScreen('title'); };
   $('sPick').onclick = () => openPicker('you'); $('sBack').onclick = () => showScreen('title'); $('sCont').onclick = () => begin(true); $('sNew').onclick = () => begin(false);
 }
 // the phone's back button: close whatever is open, otherwise pause
 function back() {
   if (!built || !STARTED) { showScreen('title'); return; }
-  if ($('menu').style.display === 'flex') { toggleMenu(); return; } if ($('bigmap').style.display === 'flex') { toggleMap(); return; } if ($('shop').style.display === 'block') { $('shop').style.display = 'none'; return; }
-  if ($('dlg').style.display === 'block') { if (ENC && ENC.hostile) return; if (ENC) { ENC.w.hold = false; ENC.w.cool = 10; ENC = null; } closeDlg(); return; }
+  if ($('dex').style.display === 'flex') { closeDex(); return; } if ($('menu').style.display === 'flex') { toggleMenu(); return; } if ($('bigmap').style.display === 'flex') { toggleMap(); return; } if ($('shop').style.display === 'block') { $('shop').style.display = 'none'; return; }
+  if ($('dlg').style.display === 'block') { if (ENC && ENC.hostile) return; if (ENC) { ENC.w.hold = false; ENC.w.cool = ENC.w.weak ? 60 : 10; ENC = null; } closeDlg(); return; }
   toggleMenu();
 }
-function toggleMenu() { const m = $('menu'); if (m.style.display === 'flex') { m.style.display = 'none'; return; } if (dlgOpen() || !STARTED) return; menuUi(); m.style.display = 'flex'; }
-function menuUi() { $('mStyle').textContent = 'SPRITES: ' + (STYLE === 'pmd' ? 'ACTION WALK' : 'POKEMONDB'); partyUi(); }
+function toggleMenu() { const m = $('menu'); if (m.style.display === 'flex') { m.style.display = 'none'; return; } if (dlgOpen() || !STARTED) return; menuUi(); m.style.display = 'flex'; setTimeout(() => { if (m.style.display === 'flex') partyUi(); }, 700); }
+function menuUi() { $('mStyle').textContent = 'SPRITES: ' + (STYLE === 'pmd' ? 'ACTION WALK' : 'POKEMONDB'); $('mWp').textContent = 'WAYPOINT: ' + (WP >= 0 && TOWNS[WP] ? TOWNS[WP].n.toUpperCase() : 'OFF'); partyUi(); }
+// a pointer to a town you have visited: off, then each visited town in turn
+function cycleWp() { const vis = TOWNS.filter(t => t.hv), at = vis.findIndex(t => t.i === WP), nx = at + 1; WP = nx < vis.length ? vis[nx].i : -1; menuUi(); saveNow(); }
+// the Pokédex: every species of the world, silhouettes until you have seen it, with the habitat once you have
+const HAB_N = { b: 'beaches', g: 'grassland', f: 'forests', d: 'deserts', s: 'snow', m: 'swamps', r: 'mountains', C: 'caves', B: 'burrows', T: 'trees', P: 'ponds', S: 'the sea', G: 'ghost hour' }, TEMP_N = { aggressive: 'attacks on sight', neutral: 'calm', timid: 'runs away' };
+function openDex() { $('menu').style.display = 'none'; $('dex').style.display = 'flex'; dexUi(); setTimeout(() => { if ($('dex').style.display === 'flex') dexUi(); }, 700); }
+function closeDex() { $('dex').style.display = 'none'; menuUi(); $('menu').style.display = 'flex'; }
+function dexUi() {
+  const seen = ALLSP.filter(s => P.seen.has(s.id)).length, caught = ALLSP.filter(s => P.party.has(s.id)).length; $('dexInfo').textContent = `SEEN ${seen}   CAUGHT ${caught}   OF ${ALLSP.length}`;
+  $('dexGrid').innerHTML = ALLSP.slice().sort((a, b) => a.id - b.id).map(s => { const sn = P.seen.has(s.id), ct = P.party.has(s.id); return `<div class="dx ${sn ? 'sn' : ''} ${ct ? 'ct' : ''}" data-id="${s.id}">${sn ? `<img src="${por(s.id)}">` : '<i>?</i>'}<b>${sn ? s.n : '???'}</b></div>`; }).join('');
+  $('dexGrid').querySelectorAll('.dx').forEach(c => c.onclick = () => dexDetail(+c.dataset.id));
+}
+function dexDetail(id) {
+  const s = ALLSP.find(x => x.id === id); if (!s) return; if (!P.seen.has(id)) { $('dexDet').textContent = 'Not seen yet. Explore every habitat, and go out at night.'; return; }
+  const tr = tierOf(s); $('dexDet').innerHTML = `#${String(id).padStart(3, '0')} ${s.n}  ${P.party.has(id) ? '(caught)' : '(seen)'}<br>${s.wander ? 'Rare wanderer: shows up at a random time, one at a time, somewhere that suits its type.' : `Lives in: ${s.h.map(t => HAB_N[t]).filter(Boolean).join(', ')}   Active: ${s.t === 'any' ? 'any time' : s.t === 'night' ? 'at night' : 'by day'}`}   ${TEMP_N[s.tp]}   Difficulty ${s.d}<br>${tr.nm}: ${pct(tr.base)} with a Poke Ball, ${Math.round(tr.flee * 100)}% to run when it breaks free`;
+}
 function startUi() {
   if (!owns(selYou)) selYou = PROG.firstOwned() || selYou; const p = dexById(selYou); $('sImg').src = spriteUrl(p); $('sNm').textContent = nm(p.name).toUpperCase(); $('sCont').style.display = hasSave() ? '' : 'none';
 }
 let inited = false;
 async function begin(cont) {
   const info = $('sInfo'); info.textContent = 'BUILDING THE WORLD...'; await loadAll(); await new Promise(r => setTimeout(r, 40));
-  if (!inited) { BALLIMG.red = BALLC.red.toDataURL(); BALLIMG.blue = BALLC.blue.toDataURL(); makeTiles(); inited = true; }
+  if (!inited) { BALLIMG.red = BALLC.red.toDataURL(); BALLIMG.blue = BALLC.blue.toDataURL(); BALLIMG.ultra = BALLC.ultra.toDataURL(); makeTiles(); inited = true; }
   let sv = null; if (cont) { try { sv = JSON.parse(localStorage.getItem(SAVE)); } catch (e) { } } if (!sv) SEED = (Math.random() * 1e6) | 0;
   startWorld(sv); STARTED = true; $('start').style.display = 'none'; info.textContent = 'A huge generated map: caves, burrows, ponds and trees each hold their own Pokémon, towns to trade and heal in, trainers on the roads, and ghosts after dark.'; resume();
 }

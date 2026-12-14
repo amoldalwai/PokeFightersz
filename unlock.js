@@ -117,6 +117,7 @@ const PROG = (() => {
   const chip = m => { const pc = m.next ? Math.round((m.pts - m.base) / (m.next - m.base) * 100) : 100; return `<div class="gm${m.up ? ' up' : ''}">${medal(m.lv)}<div><b>${nm(dx(m.id).name).toUpperCase()} MASTERY +${m.add}</b><small>${m.up ? 'RANK UP! ' : ''}${MNAME[m.lv] || 'UNRANKED'}${m.next ? ' \u00b7 ' + m.pts + '/' + m.next : ' \u00b7 MAX'}</small><span class="gbar"><u style="width:${pc}%"></u></span></div></div>`; };
   function goal() { const c = cheapest(); return c ? { name: nm(dx(c.id).name), cost: c.cost, have: S.p } : null; }
   function add(n) { S.p += Math.max(0, n | 0); save(); paint(); }
+  function grant(id) { if (owns(id)) return false; S.own[id] = 1; save(); paint(); return true; } // a fighter won outside the research tree (caught in the open world)
   // ---- buying
   function buy(id) {
     const c = cost(id); if (owns(id) || S.p < c || status(id) !== 'avail') return;
@@ -285,7 +286,7 @@ const PROG = (() => {
     paint(); if (!S.st && !demoUrl && !q.has('preview') && !q.has('go') && !q.has('howto')) setTimeout(starters, 0);
   }
   return {
-    init, owns, firstOwned, award, add, count, paint, open, openTo, setUA, hasMove, buyMove, hasAb, buyAb, moveCost, movePower, FREE_MOVES, needStart: () => !S.st, status,
+    init, owns, firstOwned, award, add, grant, count, paint, open, openTo, setUA, hasMove, buyMove, hasAb, buyAb, moveCost, movePower, FREE_MOVES, needStart: () => !S.st, status,
     mLv, mpts, mini, chip, trialOpen, trialPass, trialEval, trialHud, TRIAL_SECS, TRIAL_FEE, GOALS, goalName: g => GOALS[g].n, typeRank, typePts, MNAME, MLV, TRK, gi,
     get ua() { return !!S.ua; }, get points() { return S.p; },
     // test helpers

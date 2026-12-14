@@ -226,8 +226,8 @@ Object.assign(CHL, (() => {
   }
   function finish(win, msg) { if (state !== 'fight') return; winner = win ? P : E; state = 'ko'; overT = 0; showMsg(msg || '', 1800); }
   // a single fight started from the open world: the foe and level are chosen by the world, the result goes back to it (world.js)
-  async function startWorld(foe, diff) {
-    saved = { bo: bestOf, diff: selDiff, rival: selRival }; bestOf = 1; selDiff = diff; selRival = foe; themeIdx = Math.floor(Math.random() * THEMES.length); setTheme(THEMES[themeIdx]); audio();
+  async function startWorld(foe, diff, theme) {
+    saved = { bo: bestOf, diff: selDiff, rival: selRival }; bestOf = 1; selDiff = diff; selRival = foe; const ti = THEMES.findIndex(t => t.id === theme); themeIdx = ti >= 0 ? ti : Math.floor(Math.random() * THEMES.length); setTheme(THEMES[themeIdx]); audio();
     CHL.run = { id: 'world', d: D.world, lv: 0, t: 0, id2: 0, out: '' }; await startMatch({ chal: true });
   }
   function hudShow(col) { for (const id of ['chHud', 'chML', 'chMR', 'chToast']) { const e = $h(id); if (e) { e.style.display = 'block'; e.style.setProperty('--c', col); } } }
