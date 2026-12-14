@@ -107,14 +107,15 @@ window.SPFX = (() => {
       if (l.fade) { l.v *= .72; try { l.a.volume = clamp(l.v); } catch (e) { } if (l.v < .02) { kill(l); live.splice(i, 1); } } else if (l.a.ended) live.splice(i, 1); }
   }
   // ---------------------------------------------------------------- drawers for the moves
-  const OK = { blast: ['fire', 'dragon'], beam: ['fire', 'water', 'electric', 'grass', 'ice', 'psychic', 'normal', 'dark', 'steel', 'fairy'], selfdestruct: ['normal'], wave: ['water'], geyser: ['fire', 'water'], blizzard: ['ice'], tornado: ['water', 'ground', 'rock', 'ice', 'flying'], strike: ['electric'], rain: ['rock'], slash: ['flying', 'steel', 'dark', 'bug'], whirl: ['water', 'normal', 'psychic', 'electric', 'fire', 'bug', 'grass', 'poison', 'fighting', 'dragon', 'dark', 'fairy', 'ghost', 'ice'], minibeam: ['grass', 'psychic', 'water'] };
+  const OK = { blast: ['fire', 'dragon'], selfdestruct: ['normal'], wave: ['water'], geyser: ['fire', 'water'], blizzard: ['ice'], tornado: ['water', 'ground', 'rock', 'ice', 'flying'], strike: ['electric'], rain: ['rock'], slash: ['flying', 'steel', 'dark', 'bug'], whirl: ['water', 'normal', 'psychic', 'electric', 'fire', 'bug', 'grass', 'poison', 'fighting', 'dragon', 'dark', 'fairy', 'ghost', 'ice'], minibeam: ['grass', 'psychic', 'water'] };
   const trailAng = p => { const dir = Math.sign(p.vx) || 1; return [dir, Math.atan2(p.vy, Math.abs(p.vx)) * dir]; };
   const API = {
     init(o) { H = Object.assign(H, o); ['dragon_ball_ki_blast', 'voicy_ki_blast', 'dragon_ball_z_huge_ki_blast', 'explosion_dragon_ball_z', 'dragon_ball_kamehameha_charge', 'kamehameha_wave_dragon_ball_z'].forEach(getAud); },
     T() { return S.T; }, ready,
     has(key, ty) { return !!(OK[key] && OK[key].includes(ty)); },
     pick(f, key, ty) { // 0 = the classic look, 1 = the sprite variation; never more than twice in a row
-      if (!ready() || !(key === 'shot' || API.has(key, ty))) return 0; if (window.__forceSp !== undefined) return window.__forceSp ? 1 : 0;
+      if (!ready() || key === 'minibeam' || !(key === 'shot' || API.has(key, ty))) return 0; // short beams (Hydro Pump etc.) always use the classic look
+      if (window.__forceSp !== undefined) return window.__forceSp ? 1 : 0;
       const m = f._spl || (f._spl = {}), last = m[key], v = Math.random() < (last === 1 ? .35 : last === 0 ? .65 : .5) ? 1 : 0; return m[key] = v;
     },
     update(dt) { S.T += dt; S.low = H.low(); for (const o of fxl) o.t += dt; fxl = fxl.filter(o => o.t < FX_LEN[o.k]); S.flash = Math.max(0, S.flash - dt * 6); warmStep(); },
@@ -168,8 +169,8 @@ window.SPFX = (() => {
     blast(g, p) {
       const ty = okTy(p.ty), [dir, a] = trailAng(p), n = p.trail.length, o = orbF();
       at(g, p.x, p.y, () => {
-        if (!S.low) for (let i = 0; i < n - 1; i++) { const j = n - 1 - i; if (j > 6) continue; sp(g, 'c', FR.comet[j % 2], ty, BASE.comet, (p.trail[i].x - p.x) / Z, (p.trail[i].y - p.y) / Z, K * 2.4 * (1 - j * .08), a, .5 - j * .07, 'hue', true, dir); }
-        sphereFx(g, 0, 0, 56, ty, 1); if (o.length) sp(g, 'c', o[Math.floor(S.T * 14) % o.length], ty, BASE.wind, 0, 0, K * 1.7, S.T * 3, .95, 'hue', true); sp(g, 'c', FR.comet[Math.floor(S.T * 20) % 2], ty, BASE.comet, -10 * dir, 0, K * 2.4, a, 1, 'hue', false, dir);
+        if (!S.low) for (let i = 0; i < n - 1; i++) { const j = n - 1 - i; if (j > 6) continue; sp(g, 'c', FR.comet[j % 2], ty, BASE.comet, (p.trail[i].x - p.x) / Z, (p.trail[i].y - p.y) / Z, K * 1.5 * (1 - j * .08), a, .5 - j * .07, 'hue', true, dir); }
+        sphereFx(g, 0, 0, 34, ty, 1); if (o.length) sp(g, 'c', o[Math.floor(S.T * 14) % o.length], ty, BASE.wind, 0, 0, K * 1.05, S.T * 3, .95, 'hue', true); sp(g, 'c', FR.comet[Math.floor(S.T * 20) % 2], ty, BASE.comet, -8 * dir, 0, K * 1.5, a, 1, 'hue', false, dir);
       });
     },
     chargeBall(g, m, u, ty) { // the ball gathering in the hands: glow, ring and sparks pulled in

@@ -133,8 +133,8 @@ const VARIANTS = {
         g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(30, sg * 38, 84, sg * 8); g.lineTo(90, -sg * 5); g.lineTo(0, 0); g.closePath(); g.fill(); g.stroke();
         g.fillStyle = '#fff'; for (let k = 0; k < 5; k++) { const x = 80 - k * 15; g.beginPath(); g.moveTo(x + 2, -sg * 1); g.lineTo(x - 6, -sg * (19 - k)); g.lineTo(x - 13, -sg * 1); g.closePath(); g.fill(); }
         g.restore(); };
-      jaw(1); jaw(-1);
-      for (const ex of [-8, 22]) { glow(g, s.x + ex, s.y - 70, 22, '#ffffff', '#ff3a8a', 1); g.save(); g.fillStyle = '#ff9ac8'; g.beginPath(); g.moveTo(s.x + ex - 9, s.y - 74); g.lineTo(s.x + ex + 9, s.y - 68); g.lineTo(s.x + ex - 7, s.y - 66); g.closePath(); g.fill(); g.restore(); }
+      if (typeof SPECFX !== 'undefined' && SPECFX.gicon) { const gp = 38 * open, cx = s.x + 12, cy = s.y - 8; SPECFX.gicon(g, 'skull', cx, cy - gp / 2, 96, '#d8cfe6', '#0a0810', { y0: 0, y1: 348, res: 34 }); SPECFX.gicon(g, 'skull', cx, cy + gp / 2, 96, '#d8cfe6', '#0a0810', { y0: 340, y1: 512, res: 34 }); SPECFX.skullEyes(g, cx, cy - gp / 2, 96, '#ff4a7a', .9); } else { jaw(1); jaw(-1); }
+      for (const ex of (typeof SPECFX !== 'undefined' && SPECFX.gicon ? [] : [-8, 22])) { glow(g, s.x + ex, s.y - 70, 22, '#ffffff', '#ff3a8a', 1); g.save(); g.fillStyle = '#ff9ac8'; g.beginPath(); g.moveTo(s.x + ex - 9, s.y - 74); g.lineTo(s.x + ex + 9, s.y - 68); g.lineTo(s.x + ex - 7, s.y - 66); g.closePath(); g.fill(); g.restore(); }
       if (open < .12) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .8; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(s.x + 52, s.y, 14 + (.12 - open) * 220, -.9, .9); g.stroke(); g.restore(); }
     } }); } },
   ],

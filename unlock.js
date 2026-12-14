@@ -9,7 +9,7 @@ const PROG = (() => {
   const DIFFM = { Easy: .75, Normal: 1, Hard: 1.5 };
   const MLV = [0, 6, 24, 60, 120], MNAME = ['', 'ROOKIE', 'ADEPT', 'EXPERT', 'MASTER'], TRK = [0, 30, 90, 200], RICON = ['medal', 'rank-1', 'rank-2', 'rank-3', 'laurels-trophy'];
   const TRIAL_FEE = 25, TRIAL_SECS = 45, DAY_FULL = 10;
-  const fresh = () => ({ p: 0, b: 0, own: new Uint8Array(N + 1), ua: 0, streak: 0, st: 0, d: '', m: '', rc: 0, mv: {}, ms: {}, tr: {}, dd: '', dn: 0 });
+  const fresh = () => ({ p: 0, b: 0, own: new Uint8Array(N + 1), ua: 0, streak: 0, st: 0, d: '', m: '', rc: 0, mv: {}, ms: {}, tr: {}, dd: '', dn: 0, ab: {} });
   let S = fresh(), type = 'water', sel = 0, picks = new Set(), toastT = 0, trial = null;
   const $$ = id => document.getElementById(id);
   const dx = id => POKEDEX[id - 1], prim = id => dx(id).types[0], bst = id => { const p = dx(id); return p.hp + p.atk + p.def + p.spa + p.spd + p.spe; };
@@ -27,10 +27,13 @@ const PROG = (() => {
   const msDec = s => { const o = {}; if (typeof s !== 'string') return o; for (const part of s.split(';')) { const [p, v] = part.split(':'), pn = +p, vn = +v; if (pn >= 1 && pn <= N && vn > 0 && isFinite(vn)) o[pn] = Math.min(vn | 0, 99999); } return o; };
   const trEnc = () => Object.keys(S.tr).join('.');
   const trDec = s => { const o = {}; if (typeof s === 'string') for (const x of s.split('.')) { const n = +x; if (n >= 1 && n <= N) o[n] = 1; } return o; };
-  const enc = () => JSON.stringify({ v: 1, p: S.p, b: S.b, u: pack(S.own), a: S.ua, s: S.streak, t: S.st, d: S.d, m: S.m, r: S.rc, k: mvEnc(), M: msEnc(), T: trEnc(), D: S.dd, Y: S.dn });
+  // abilities bought with points "slug.slug": one purchase works for every Pokémon
+  const abEnc = () => Object.keys(S.ab).join('.');
+  const abDec = s => { const o = {}; if (typeof s === 'string') for (const x of s.split('.')) if (/^[a-z]{2,24}(-[a-z]{2,24}){0,2}$/.test(x)) o[x] = 1; return o; };
+  const enc = () => JSON.stringify({ v: 1, p: S.p, b: S.b, u: pack(S.own), a: S.ua, s: S.streak, t: S.st, d: S.d, m: S.m, r: S.rc, k: mvEnc(), M: msEnc(), T: trEnc(), D: S.dd, Y: S.dn, A: abEnc() });
   function dec(txt) {
     const r = JSON.parse(txt); if (!r || r.v !== 1 || typeof r.p !== 'number' || typeof r.u !== 'string' || !isFinite(r.p)) throw 0;
-    return { p: Math.max(0, Math.min(1e9, r.p | 0)), b: Math.max(0, r.b | 0), own: unpack(r.u), ua: r.a ? 1 : 0, streak: Math.max(0, r.s | 0), st: r.t ? 1 : 0, d: typeof r.d === 'string' ? r.d.slice(0, 10) : '', m: typeof r.m === 'string' ? r.m.slice(0, 12) : '', rc: Math.max(0, r.r | 0), mv: mvDec(r.k), ms: msDec(r.M), tr: trDec(r.T), dd: typeof r.D === 'string' ? r.D.slice(0, 10) : '', dn: Math.max(0, r.Y | 0) };
+    return { p: Math.max(0, Math.min(1e9, r.p | 0)), b: Math.max(0, r.b | 0), own: unpack(r.u), ua: r.a ? 1 : 0, streak: Math.max(0, r.s | 0), st: r.t ? 1 : 0, d: typeof r.d === 'string' ? r.d.slice(0, 10) : '', m: typeof r.m === 'string' ? r.m.slice(0, 12) : '', rc: Math.max(0, r.r | 0), mv: mvDec(r.k), ms: msDec(r.M), tr: trDec(r.T), dd: typeof r.D === 'string' ? r.D.slice(0, 10) : '', dn: Math.max(0, r.Y | 0), ab: abDec(r.A) };
   }
   const save = () => { try { localStorage.setItem(KEY, enc()); } catch (e) { } };
   try { const raw = localStorage.getItem(KEY); if (raw) S = dec(raw); } catch (e) { S = fresh(); }
@@ -132,6 +135,11 @@ const PROG = (() => {
   function buyMove(pid, name, sta, sig) {
     const id = moveId(name), c = moveCost(sta); if (id === undefined || hasMove(pid, name) || S.p < c || (sig && mLv(pid) < 2)) return false;
     S.p -= c; (S.mv[pid] = S.mv[pid] || []).push(id); save(); paint(); return true;
+  }
+  const hasAb = slug => !!S.ua || !!S.ab[slug];
+  function buyAb(slug, cost, pid, needAdept) {
+    if (hasAb(slug) || S.p < cost || (needAdept && mLv(pid) < 2)) return false;
+    S.p -= cost; S.ab[slug] = 1; save(); paint(); return true;
   }
   // ---- evolution trials: your Pokémon fights the one you want, at 75% strength and with a 45 s clock, and you pass by meeting one random goal (a win is not needed)
   const GOALS = [
@@ -277,7 +285,7 @@ const PROG = (() => {
     paint(); if (!S.st && !demoUrl && !q.has('preview') && !q.has('go') && !q.has('howto')) setTimeout(starters, 0);
   }
   return {
-    init, owns, firstOwned, award, add, count, paint, open, openTo, setUA, hasMove, buyMove, moveCost, movePower, FREE_MOVES, needStart: () => !S.st, status,
+    init, owns, firstOwned, award, add, count, paint, open, openTo, setUA, hasMove, buyMove, hasAb, buyAb, moveCost, movePower, FREE_MOVES, needStart: () => !S.st, status,
     mLv, mpts, mini, chip, trialOpen, trialPass, trialEval, trialHud, TRIAL_SECS, TRIAL_FEE, GOALS, goalName: g => GOALS[g].n, typeRank, typePts, MNAME, MLV, TRK, gi,
     get ua() { return !!S.ua; }, get points() { return S.p; },
     // test helpers

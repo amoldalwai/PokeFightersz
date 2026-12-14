@@ -2,6 +2,7 @@
 // Run: node tools/build_moveicons.js  (needs the game-icons repo unzipped, see the script).
 module.exports = {
   specials: {
+    'Haunting': 'ghost', 'Shadow Reach': 'shadow-grasp', 'Hex Mark': 'cursed-star', 'Mind Lock': 'delapouite/crosshair', 'Fairy Ring': 'mushroom', 'Viper Jaws': 'snake-bite', 'Black Sun': 'spiky-eclipse', 'Plunder': 'cut-diamond', 'Sticky Mines': 'land-mine',
     // fire
     'Fire Blast': 'fireball', 'Overheat': 'bright-explosion', 'Fire Bomb': 'fire-bomb', 'Lava Plume': 'smoking-volcano', 'Eruption': 'volcano', 'Fire Trail': 'fire-dash', 'Flare Blitz': 'flaming-arrow',
     'Mirage Rush': 'heat-haze', 'Ember Roll': 'burning-round-shot', 'Flame Wheel': 'flame-spin', 'Fire Tornado': 'flame-tunnel', 'Blaze Cyclone': 'wildfires', 'Fire Spin': 'fire-ring', 'Flamethrower': 'flamethrower',
@@ -9,7 +10,7 @@ module.exports = {
     'Phoenix Dive': 'winged-arrow', 'Heat Wave': 'fire-wave', 'Sunny Day': 'sun', 'Solar Crash': 'burning-meteor',
     // water
     'Hydro Pump': 'bubbling-beam', 'Surf Rush': 'wave-surfer', 'Push and Pull': 'pull', 'Whirlpool Spin': 'vortex', 'Surf': 'big-wave', 'Bubble Barrage': 'bubbles', 'Rain Dance': 'heavy-rain', 'Aqua Lance': 'harpoon-trident',
-    'Bubble Prison': 'bubble-field', 'Bubble Bounce': 'jellyfish', 'Water Roll': 'circling-fish', 'Tidal Crash': 'wave-strike', 'Aqua Jet': 'water-bolt', 'Life Tether': 'heart-drop', 'Water Shuriken': 'darkzaitzev/whirlpool-shuriken',
+    'Bubble Prison': 'bubble-field', 'Bubble Bounce': 'jellyfish', 'Water Roll': 'circling-fish', 'Whirl Cannon': 'vortex', 'Aqua Jet': 'water-bolt', 'Life Tether': 'heart-drop', 'Water Shuriken': 'darkzaitzev/whirlpool-shuriken',
     'Whirlpool': 'whirlwind', 'Waterfall': 'waterfall', 'Clamp': 'sea-star', 'Water Spout': 'fountain', 'Hydro Cannon': 'water-gun', 'Octazooka': 'octopus', 'Torrent Geyser': 'steam-blast', 'Rain Veil': 'raining',
     'Flood Floor': 'flood', 'Muddy Water': 'high-tide', 'Water Pulse': 'droplets', 'Crabhammer': 'crab-claw',
     // electric
@@ -47,9 +48,9 @@ module.exports = {
     'Brave Bird': 'hawk-emblem', 'Boomerang Gale': 'concentric-crescents', 'Hurricane': 'tornado', 'Drill Peck': 'needle-drill', 'Tailwind': 'windsock', 'Wing Attack': 'wing-cloak', 'Aeroblast': 'tornado-discs', 'Gust': 'swallow',
     // psychic
     'Reflect': 'shinto-shrine-mirror', 'Psychic': 'psychic-waves', 'Psycho Cut': 'quick-slash', 'Mirror Image': 'two-shadows', 'Psy Spin': 'bowl-spiral', 'Teleport': 'teleport', 'Rest': 'night-sleep', 'Future Sight': 'crystal-ball',
-    'Dream Eater': 'brain-leak', 'Telekinesis Slam': 'brain-tentacle', 'Psy Ring': 'power-ring', 'Calm Mind': 'third-eye', 'Mind Prism': 'crystal-eye', 'Future Mark': 'hourglass', 'Zen Headbutt': 'brain', 'Astral Orbit': 'orbital-rays',
+    'Dream Eater': 'brain-leak', 'Telekinesis Slam': 'brain-tentacle', 'Psy Ring': 'power-ring', 'Calm Mind': 'third-eye', 'Mind Prism': 'delapouite/prism', 'Future Mark': 'hourglass', 'Zen Headbutt': 'brain', 'Astral Orbit': 'orbital-rays',
     'Gravity Crush': 'solar-system', 'Blink Strike': 'sword-clash', 'Hypnosis': 'eye-of-horus', 'Orbit Shield': 'moon-orbit', 'Mirror Coat': 'mirror-mirror', 'Psy Orb': 'orb-direction', 'Extrasensory': 'brainstorm',
-    'Skill Swap': 'swap-bag', 'Time Warp': 'alarm-clock', 'Mirror Room': 'crystal-shrine', 'Light Screen': 'bolt-shield', 'Cosmic Power': 'planet-core', 'Psycho Boost': 'bolt-eye',
+    'Skill Swap': 'swap-bag', 'Time Warp': 'hourglass', 'Mirror Room': 'mirror-mirror', 'Light Screen': 'bolt-shield', 'Cosmic Power': 'planet-core', 'Psycho Boost': 'bolt-eye',
     // bug
     'String Shot': 'web-spit', 'X-Scissor': 'scissors', 'Silk Tether': 'hanging-spider', 'Silver Spin': 'cobweb', 'Web Trap': 'mantrap', 'Needle Slash': 'sewing-needle', 'Megahorn': 'mighty-horn', 'Leech Life': 'insect-jaws',
     'Hive Swarm Wall': 'beehive', 'Sticky Web': 'spider-web', 'Silver Wind': 'butterfly-warning', 'Needle Split': 'triple-needle', 'Swarm Cyclone': 'dragonfly', 'Blade Whirl': 'butterfly-knife', 'Web Mine': 'spider-eye',
@@ -59,16 +60,16 @@ module.exports = {
     'Rock Mine': 'stone-sphere', 'Boulder Punt': 'stone-block', 'Rock Skip': 'stone-path', 'Gem Volley': 'gems', 'Rock Tomb': 'tombstone', 'Fossil Cage': 'fossil', 'Stone Wall': 'stone-wall', 'Ancient Power': 'rune-stone',
     'Crystal Spires': 'crystal-growth', 'Granite Skin': 'stone-tablet', 'Meteor Shard Fall': 'fragmented-meteor', 'Rock Blast': 'striking-diamonds', 'Rollout': 'stone-wheel',
     // ghost
-    'Will-O-Wisp': 'lantern-flame', 'Shadow Clone': 'shadow-follower', 'Shadow Roll': 'shadow-grasp', 'Spirit Orbit': 'soul', 'Confuse Ray': 'six-eyes', 'Shadow Punch': 'evil-hand', 'Destiny Bond': 'chained-heart', 'Boo Blackout': 'ghost',
+    'Will-O-Wisp': 'lantern-flame', 'Shadow Clone': 'shadow-follower', 'Shadow Roll': 'shadow-grasp', 'Spirit Orbit': 'soul', 'Confuse Ray': 'six-eyes', 'Shadow Punch': 'evil-hand', 'Destiny Bond': 'chained-heart', 'Boo Blackout': 'spectre',
     'Curse Mark': 'cursed-star', 'Shadow Ball': 'bottled-shadow', 'Copycat': 'ghost-ally', 'Soul Well': 'soul-vessel', 'Haunting Shade': 'haunting', 'Coffin Drop': 'coffin', 'Phantom Parade': 'floating-ghost', 'Wisp Seeker': 'candle-flame',
-    'Soul Lantern': 'lantern', 'Shadow Sneak': 'hood',
+    'Soul Lantern': 'lantern-flame', 'Shadow Sneak': 'hood',
     // dragon
     'Dragon Tail': 'reptile-tail', 'Dragon Roll': 'dragon-spiral', 'Dragon Pulse': 'energy-breath', 'Dragon Helix': 'double-dragon', 'Scale Ward': 'dragon-shield', 'Dragon Dance': 'sea-dragon', 'Dragon Charge': 'dragon-orb',
     'Dragon Cyclone': 'hydra', 'Dragon Rush': 'dragon-head', 'Scale Storm': 'scales', 'Draconic Gaze': 'all-seeing-eye', 'Dragon Orbit': 'cosmic-egg', 'Outrage': 'enrage', 'Wyrm Bite': 'spiked-dragon-head', 'Draco Bomb': 'evil-comet',
     'Draco Meteor': 'meteor-impact', 'Dragon Claw': 'shining-claw', 'Dragon Breath': 'fire-breath', 'Twister': 'half-tornado',
     // dark
     'Bite': 'blade-bite', 'Thief': 'robber-mask', 'Pursuit': 'ninja-mask', 'Shadow Chains': 'harpoon-chain', 'Hunter Mark': 'eye-target', 'Night Whirl': 'moon-bats', 'Night Slash': 'bat-blade', 'Nasty Plot': 'devil-mask',
-    'Shadow Pit': 'magic-portal', 'Crunch': 'croc-jaws', 'Dark Tether': 'andromeda-chain', 'Pursuit Spin': 'eclipse-saw', 'Dark Void': 'evil-moon', 'Knock Off': 'crowbar', 'Dark Boomerang': 'bat-wing', 'Phantom Claws': 'midnight-claw',
+    'Shadow Pit': 'magic-portal', 'Crunch': 'sharped-teeth-skull', 'Dark Tether': 'andromeda-chain', 'Pursuit Spin': 'eclipse-saw', 'Dark Void': 'evil-moon', 'Knock Off': 'crowbar', 'Dark Boomerang': 'bat-wing', 'Phantom Claws': 'midnight-claw',
     'Snarl': 'direwolf', 'Red Eye Ambush': 'beast-eye', 'Eclipse': 'eclipse', 'Sucker Punch': 'fist', 'Torment': 'dead-eye', 'Dusk Pact': 'moon-claws', 'Taunt': 'angry-eyes',
     // steel
     'Iron Head': 'viking-helmet', 'Meteor Mash': 'mailed-fist', 'Steel Orbit': 'morph-ball', 'Iron Tail': 'armadillo-tail', 'Gear Grinder': 'cog', 'Iron Wall': 'brick-wall', 'Steel Spin': 'shuriken-aperture', 'Iron Roll': 'wrecking-ball',
@@ -78,7 +79,7 @@ module.exports = {
     // fairy
     'Wish Star': 'falling-star', 'Charm Pull': 'heart-wings', 'Twinkle Spin': 'sparkles', 'Dazzling Gleam': 'crystal-shine', 'Charm': 'hearts', 'Sparkle Ward': 'healing-shield', 'Moonblast': 'moon', 'Fairy Orbit': 'star-cycle',
     'Fairy Cyclone': 'fairy-wings', 'Play Rough': 'fluffy-wing', 'Moonlight': 'night-sky', 'Rainbow Bridge': 'rainbow-star', 'Moon Seeker': 'crescent-staff', 'Fairy Wind': 'butterfly', 'Sweet Kiss': 'lips', 'Draining Kiss': 'crowned-heart',
-    'Starlight Rain': 'stars-stack', 'Crescent Moon Strike': 'falcon-moon', 'Rainbow Ribbon Whip': 'whip', 'Glitter Clone': 'fairy',
+    'Starlight Rain': 'stars-stack', 'Crescent Moon Strike': 'crescent-blade', 'Rainbow Ribbon Whip': 'whip', 'Glitter Clone': 'fairy',
     // normal
     'Cut': 'serrated-slash', 'Mega Kick': 'boot-kick', 'Body Slam': 'sbed/weight-crush', 'Strength': 'muscle-up', 'Mega Punch': 'punch', 'Skull Bash': 'cracked-helm', 'Quick Attack': 'fast-forward-button', 'Harden': 'checked-shield',
     'Swift': 'star-formation', 'Double Edge': 'axe-sword', 'Razor Wind': 'crossed-air-flows', 'Fury Attack': 'bird-claw', 'Titan Stomp': 'giant', 'Phantom Clone': 'shadow-follower', 'Hyper Spin': 'spiral-arrow', 'Take Down': 'charging',

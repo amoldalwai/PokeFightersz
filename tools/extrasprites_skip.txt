@@ -1,0 +1,2 @@
+# Extra sprites to leave out because they do not line up with the Pokemon (one "name/spriteId" per line), then re-run tools/build_extrasprites.py
+# example: charizard/6aj

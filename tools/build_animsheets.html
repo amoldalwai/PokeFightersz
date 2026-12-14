@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>build animation sheets</title>
+<!-- Driven by tools/build_animsheets.js (headless Edge). Turns the animated PNGs of PokeAPI (HGSS, Platinum, Diamond/Pearl, Emerald, Emerald back) into
+     lossless WebP sheets of the distinct frames, so the game only needs plain images (no APNG decoding on the phone). -->
+<script>
+const SRC = 'http://127.0.0.1:8125/'; // build_animsheets.js serves the downloaded PokeAPI animated PNGs here (<set>/<id>.png)
+async function frames(url, type) {
+  const buf = await (await fetch(url)).arrayBuffer(), d = new ImageDecoder({ data: buf, type }); await d.tracks.ready;
+  const n = d.tracks.selectedTrack.frameCount, out = [];
+  for (let i = 0; i < n; i++) { const { image } = await d.decode({ frameIndex: i }); const w = image.displayWidth, h = image.displayHeight, c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); out.push({ w, h, dur: image.duration / 1000, data: x.getImageData(0, 0, w, h), bm: await createImageBitmap(c) }); image.close(); }
+  d.close(); return out;
+}
+const bbox = f => { const { data, width: w, height: h } = f.data; let x0 = w, x1 = -1, y0 = h, y1 = -1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? [0, 0, w - 1, h - 1] : [x0, y0, x1, y1]; };
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+async function frontAspect(name) { // median visible width/height of the 3D (Showdown) front, to decide whether an animation has the same build
+  const fr = await frames('../assets/ani/' + name + '.gif', 'image/gif'), r = [], k = Math.min(8, fr.length);
+  for (let j = 0; j < k; j++) { const b = bbox(fr[Math.floor(j * fr.length / k)]); r.push((b[2] - b[0] + 1) / (b[3] - b[1] + 1)); }
+  return r.sort((a, b) => a - b)[r.length >> 1];
+}
+async function build(set, id) {
+  const fr = await frames(SRC + set + '/' + id + '.png', 'image/png'), W = fr[0].w, H = fr[0].h;
+  let rest = fr.findIndex(f => f.dur > 500); if (rest < 0) rest = 0;
+  let mov = fr.map((f, i) => i).filter(i => fr[i].dur <= 500 && i !== rest); if (!mov.length) mov = fr.map((f, i) => i);
+  const keys = new Map(), uniq = [], key = async i => { const k = hex(await crypto.subtle.digest('SHA-1', fr[i].data.data)); if (!keys.has(k)) { keys.set(k, uniq.length); uniq.push(i); } return keys.get(k); };
+  const restU = await key(rest), seq = [];
+  for (const i of mov) { const u = await key(i), d = Math.max(1, Math.round(fr[i].dur)); if (seq.length && seq[seq.length - 2] === u) seq[seq.length - 1] += d; else seq.push(u, d); }
+  const cols = Math.ceil(Math.sqrt(uniq.length)), rows = Math.ceil(uniq.length / cols), sheet = new OffscreenCanvas(cols * W, rows * H), g = sheet.getContext('2d', { willReadFrequently: true });
+  uniq.forEach((fi, u) => g.drawImage(fr[fi].bm, (u % cols) * W, Math.floor(u / cols) * H));
+  const blob = await sheet.convertToBlob({ type: 'image/webp', quality: 1 }), buf = await blob.arrayBuffer();
+  // a lossless sheet must read back the same pixels (alpha rounding of up to 2 levels is tolerated)
+  const bm = await createImageBitmap(blob), c2 = new OffscreenCanvas(cols * W, rows * H), g2 = c2.getContext('2d', { willReadFrequently: true }); g2.drawImage(bm, 0, 0);
+  const a = g.getImageData(0, 0, cols * W, rows * H).data, b = g2.getImageData(0, 0, cols * W, rows * H).data; let worst = 0; for (let i = 0; i < a.length; i += 4) { if (a[i + 3] === 0 && b[i + 3] === 0) continue; for (let c = 0; c < 4; c++) worst = Math.max(worst, Math.abs(a[i + c] - b[i + c])); }
+  let bin = ''; const u8 = new Uint8Array(buf); for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return { b64: btoa(bin), bytes: u8.length, W, H, cols, restU, rest: bbox(fr[rest]), seq, frames: fr.length, uniq: uniq.length, worst };
+}
+</script>
