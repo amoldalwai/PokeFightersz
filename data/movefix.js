@@ -169,17 +169,21 @@ const MOVEFIX = (() => {
     starlighthand: { type: 'fairy', mat: 'star', deco: 'stars', pal: ['#6a1a4a', '#d8509a', '#f898c8', '#ffd8ec', '#ffffff'], glow: 1, th: { s: ['petal', 'shine'], w: 12, orbit: 1, n: 14 } },
   };
   const SK = [[1.25, 0, 0], [1.7, 62, 0], [2.0, 66, -36], [2.12, 0, -36], [2.2, 0, -36], [2.45, 52, 34], [2.62, 0, 34], [2.7, 0, 34], [2.95, 70, 0], [3.17, 0, 0]], SIMP = [{ t: 2.12, x: -1, s: .7 }, { t: 2.62, x: 1, s: .7 }, { t: 3.17, x: 0, s: 1.2 }], NIMP = [{ t: 1.97, x: 0, s: 1 }];
+  // The grab point is fixed at TL (the moment the game commits it, 0.4 mockup s before the grab) - into the move (the game commits the grab point then); a hand that grabbed follows the foe, one that missed closes on the spot where the foe was.
+  const MEMO = {}, memoOf = (S, t) => { let q = MEMO[S.key]; if (!q || t < q.last - .2) q = MEMO[S.key] = { lock: null, imp: [] }; q.last = t; return q; }, TL = .8;
   const handEff = (T, swing) => {
     const imps = swing ? SIMP : NIMP, last = imps[imps.length - 1].t, c = T.pal;
     return { ty: T.type, f: (g, t, _p, S) => {
-      const miss = !!S.miss, hs = clamp(S.h / 57, .7, 1.8), P0 = TG.x, H = (x, y) => ({ x: P0 + (x - P0) / hs, y: GY + (y - GY) / hs }), foot = H(miss ? TG.x : S.x, miss ? GY : S.feet);
-      const fx = foot.x, feet = foot.y, h = S.h / hs, end = miss ? 2.0 : last, rise = ease(ph(t, .9, 1.25)), sink = ease(ph(t, end + .18, end + .75)), curl = ease(ph(t, 1.15, 1.4)) * (1 - ease(ph(t, end + .03, end + .25)) * .5);
-      const ixOf = im => P0 + (miss || !swing ? 0 : im.x * (S.sw / hs));
+      const mm = memoOf(S, t), miss = !!S.miss, empty = miss || S.grab === false, hs = clamp(S.h / 57, .7, 1.8), P0 = TG.x, Hx = x => P0 + (x - P0) / hs;
+      if (t < TL || mm.lock === null) mm.lock = S.x;
+      const hx = miss ? TG.x : empty ? mm.lock : S.x, fx = Hx(hx), feet = empty ? GY : GY + (S.feet - GY) / hs, h = S.h / hs, end = empty ? 2.0 : last, rise = ease(ph(t, .9, 1.25)), sink = ease(ph(t, end + .18, end + .75)), curl = ease(ph(t, 1.15, 1.4)) * (1 - ease(ph(t, end + .03, end + .25)) * .5);
+      const list = empty ? [{ t: end, x: 0, s: .5 }] : imps; list.forEach((im, i) => { if (t >= im.t && mm.imp[i] === undefined) mm.imp[i] = hx; });
+      const ixOf = im => Hx(mm.imp[list.indexOf(im)] !== undefined ? mm.imp[list.indexOf(im)] : hx);
       g.save(); g.translate(P0, GY); g.scale(hs, hs); g.translate(-P0, -GY);
-      if (t > .35 && t < end + .8) { const e = ph(t, .35, .95) * (1 - ph(t, end + .2, end + .8)); if (e > 0) { if (T.mat === 'water') { for (let r = 0; r < 2; r++) ringM(g, P0, GY, ((e + r * .5) % 1) * e, c[3], c[4], 26); } else crackM(g, P0, Math.min(.69, e * .8), c[3]); g.save(); g.globalAlpha = .45 * e; fillEll(g, P0, GY + 1, 24, 4, c[2]); g.restore(); } }
+      if (t > .35 && t < end + .8) { const e = ph(t, .35, .95) * (1 - ph(t, end + .2, end + .8)); if (e > 0) { if (T.mat === 'water') { for (let r = 0; r < 2; r++) ringM(g, fx, GY, ((e + r * .5) % 1) * e, c[3], c[4], 26); } else crackM(g, fx, Math.min(.69, e * .8), c[3]); g.save(); g.globalAlpha = .45 * e; fillEll(g, fx, GY + 1, 24, 4, c[2]); g.restore(); } }
       const palmY = feet + 5 + (1 - rise) * 30 + sink * 30;
       if (t >= .9 && sink < 1) { drawHand(g, fx, palmY, curl, t, T); if (t > 1.2 && t < end) { deco(g, t, T, fx, feet, h + 10); if (T.glow) haloM(g, fx, feet - h * .5, 30, c[2], .45); } }
-      const list = miss ? [{ t: end, x: 0, s: .5 }] : imps; for (const im of list) impactFx(g, t, im, T, ixOf(im));
+      for (const im of list) impactFx(g, t, im, T, ixOf(im));
       themeFx(g, t, T, fx, feet, h, end, list, ixOf);
       g.restore();
     } };
@@ -190,21 +194,21 @@ const MOVEFIX = (() => {
   const bez = (a, c, b, n) => { const o = []; for (let i = 0; i <= n; i++) { const u = i / n, v = 1 - u; o.push({ x: v * v * a.x + 2 * u * v * c.x + u * u * b.x, y: v * v * a.y + 2 * u * v * c.y + u * u * b.y }); } return o; };
   const vineHoist = {
     ty: 'grass',
-    b: (g, t, _p, S) => { if (S.miss || t < 1.0 || t > 2.6) return; const hs = clamp(S.h / 57, .7, 1.8); g.save(); g.translate(TG.x, GY); g.scale(hs, hs); g.translate(-TG.x, -GY); const fx = TG.x + (S.x - TG.x) / hs, feet = GY + (S.feet - GY) / hs, h = S.h / hs; g.globalAlpha = 1 - ph(t, 2.3, 2.6); for (const w of [.3, .55, .8]) ellp(g, fx, feet - h * w, S.w / hs / 2 + 3, 3.5, GC[0], 2, 3.14, 6.283); g.restore(); },
+    b: (g, t, _p, S) => { if (S.miss || S.grab === false || t < 1.0 || t > 2.6) return; const hs = clamp(S.h / 57, .7, 1.8); g.save(); g.translate(TG.x, GY); g.scale(hs, hs); g.translate(-TG.x, -GY); const fx = TG.x + (S.x - TG.x) / hs, feet = GY + (S.feet - GY) / hs, h = S.h / hs; g.globalAlpha = 1 - ph(t, 2.3, 2.6); for (const w of [.3, .55, .8]) ellp(g, fx, feet - h * w, S.w / hs / 2 + 3, 3.5, GC[0], 2, 3.14, 6.283); g.restore(); },
     f: (g, t, _p, S) => {
-      const miss = !!S.miss, hs = clamp(S.h / 57, .7, 1.8), P0 = TG.x; g.save(); g.translate(P0, GY); g.scale(hs, hs); g.translate(-P0, -GY);
-      const fx = miss ? P0 : P0 + (S.x - P0) / hs, feet = miss ? GY : GY + (S.feet - GY) / hs, h = S.h / hs, fw = S.w / hs, ret = ph(t, 2.3, 2.9), grow = ph(t, .5, 1.0);
+      const mm = memoOf(S, t), hs = clamp(S.h / 57, .7, 1.8), P0 = TG.x; if (t < TL || mm.lock === null) mm.lock = S.x; const miss = !!S.miss || S.grab === false, sx = S.miss ? P0 : S.grab === false ? mm.lock : S.x; g.save(); g.translate(P0, GY); g.scale(hs, hs); g.translate(-P0, -GY);
+      const fx = P0 + (sx - P0) / hs, feet = miss ? GY : GY + (S.feet - GY) / hs, h = S.h / hs, fw = S.w / hs, ret = ph(t, 2.3, 2.9), grow = ph(t, .5, 1.0);
       if (t > .35 && t < .6) for (let i = 0; i < 8; i++) px(g, P0 - 24 + i * 7 + (hash(i) - .5) * 3, GY - 3 * ph(t, .35, .6) - hash(i + 2) * 2, 2, 2, GC[2]);
-      if (t > .45) crackM(g, P0, ph(t, .45, .9), '#1a1208');
+      if (t > .45) crackM(g, fx, ph(t, .45, .9), '#1a1208');
       const roots = [-26, 3, 27], wy = [.3, .55, .8], wx = [-9, 10, -3], whip = Math.sin(ph(t, 1.75, 1.95) * Math.PI), wither = miss ? easeI(ph(t, 1.15, 1.8)) : 0, cols = GC.map((cc, i) => mix(cc, ['#3a2a14', '#6b5226', '#9a8040', '#c8b070'][i], wither));
       for (let i = 0; i < 3; i++) {
-        const root = { x: (miss ? P0 : P0) + roots[i] * (miss ? .85 : 1), y: GY + 1 }; let tgt; if (!miss) tgt = { x: fx + wx[i], y: feet - h * wy[i] }; else tgt = { x: P0 + wx[i] * 1.6 + Math.sin(t * 5 + i) * 4 * (1 - wither), y: lerp(GY - 56 - i * 5, GY - 3, wither) };
+        const root = { x: fx + roots[i] * (miss ? .85 : 1), y: GY + 1 }; let tgt; if (!miss) tgt = { x: fx + wx[i], y: feet - h * wy[i] }; else tgt = { x: P0 + wx[i] * 1.6 + Math.sin(t * 5 + i) * 4 * (1 - wither), y: lerp(GY - 56 - i * 5, GY - 3, wither) };
         const u = easeO(grow) * (1 - easeI(ret)), tip = { x: lerp(root.x, tgt.x, u), y: lerp(root.y, tgt.y, u) }; if (u < .03) continue;
         const side = i === 1 ? 1 : -1, ctrl = { x: (root.x + tip.x) / 2 + side * (10 * (1 - u) + 4 + 6 * whip) + Math.sin(t * 9 + i) * 2 * (1 - u), y: (root.y + tip.y) / 2 + 4 };
         vine(g, bez(root, ctrl, tip, Math.max(8, Math.round(Math.hypot(tip.x - root.x, tip.y - root.y) / 1.7))).map((p, k) => ({ x: p.x + Math.sin(k * .38 - t * 7 + i * 2) * 3.2 * Math.min(1, k / 10) * (1 - .5 * u), y: p.y })), 9 - i * .8, cols, true);
       }
       if (!miss && t >= 1.0 && t < 2.6) { const k = 1 - ph(t, 2.3, 2.6); g.save(); g.globalAlpha = k;[.3, .55, .8].forEach((w, j) => { const y = feet - h * w, sl = (j - 1) * 5, rx = fw / 2 + 3; for (let a = 0; a < 3.14; a += .09) disc(g, fx + Math.cos(a) * rx, y + Math.sin(a) * 4 + Math.cos(a) * sl, 2.4, GC[0]); for (let a = 0; a < 3.14; a += .09) { const x = fx + Math.cos(a) * rx, yy = y + Math.sin(a) * 4 + Math.cos(a) * sl; disc(g, x, yy, 1.7, GC[1]); if (a % .27 < .09) disc(g, x - .5, yy - .8, .8, GC[2]); } spr(g, 'leaf1', fx + rx - 1, y - sl - 2, 10, 1.1, k); }); g.restore(); }
-      { const e = ph(t, 1.95, 2.7); if (!miss || t > 1.2) { const ix = P0; dustM(g, ix, e, '#cdbf9a'); ringM(g, ix, GY, ph(t, 1.95, 2.5), GC[2], GC[3], miss ? 30 : 64); if (!miss) for (let i = 0; i < 12; i++) { const a = -3.14 + (i + .5) / 12 * 3.14, d = 46 * easeO(e); spr(g, 'leaf' + (1 + i % 2), ix + Math.cos(a) * d, GY - 10 + Math.sin(a) * d * .7 + 26 * e * e, 11, a + e * 6, 1 - e); } if (!miss) flashM(g, t, 1.95, 2.05, '#e8ffd0', .3); } }
+      { const e = ph(t, 1.95, 2.7); if (!miss || t > 1.2) { if (t >= 1.95 && mm.imp0 === undefined) mm.imp0 = fx; const ix = mm.imp0 !== undefined ? mm.imp0 : fx; dustM(g, ix, e, '#cdbf9a'); ringM(g, ix, GY, ph(t, 1.95, 2.5), GC[2], GC[3], miss ? 30 : 64); if (!miss) for (let i = 0; i < 12; i++) { const a = -3.14 + (i + .5) / 12 * 3.14, d = 46 * easeO(e); spr(g, 'leaf' + (1 + i % 2), ix + Math.cos(a) * d, GY - 10 + Math.sin(a) * d * .7 + 26 * e * e, 11, a + e * 6, 1 - e); } if (!miss) flashM(g, t, 1.95, 2.05, '#e8ffd0', .3); } }
       g.restore();
     },
   };
@@ -217,7 +221,7 @@ const MOVEFIX = (() => {
       const e = EFF[id]; if (!e) return; const fn = layer === 'b' ? e.b : e.f; if (!fn) return;
       const dist = Math.abs(c.tx - c.x), Se = Math.min(c.S * 1.8, Math.max(c.S * .7, dist / 152));
       TG.x = A_X + dist / Se; TG.y = 108 - ((c.gy - c.lift) - c.ty) / Se; GY = 108 + c.lift / Se;
-      const k = c.S / Se, fh = (c.fimgH || 67) * k, S = { x: TG.x + (c.fdx || 0) * k, w: (c.fimgW || 54) * k, h: fh, cy: GY + (c.fdy || 0) * k - fh / 2, feet: GY + (c.fdy || 0) * k, miss: !!c.miss, sw: 75 / Se }; // the foe where it really is right now
+      const k = c.S / Se, fh = (c.fimgH || 67) * k, S = { x: TG.x + (c.fdx || 0) * k, w: (c.fimgW || 54) * k, h: fh, cy: GY + (c.fdy || 0) * k - fh / 2, feet: GY + (c.fdy || 0) * k, miss: !!c.miss, grab: c.grab, key: id + '|' + c.dir + '|' + Math.round(c.x), sw: 75 / Se }; // the foe where it really is right now
       g.save(); g.imageSmoothingEnabled = false; g.translate(c.x, c.gy - c.lift); g.scale(c.dir * Se, Se); g.translate(-A_X, -108);
       try { fn(g, mt, pal(e.ty), S); } finally { g.restore(); }
     },

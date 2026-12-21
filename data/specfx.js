@@ -287,15 +287,16 @@ add('water', 'A', 'Geyser Line', 'ERUPTS IN A LINE', 'Quake', 'Bubbling spots ra
   };
 });
 V('Triple Splash Hop', c => {
-  const hops = [[.35, 84, 18], [.85, 128, 26], [1.35, 176, 40]], X0 = A_X, hp = t => { for (let i = 0; i < 3; i++) { const [a, x1, h] = hops[i], x0 = i ? hops[i - 1][1] : X0; if (t >= a && t < a + .5) { const u = (t - a) / .5; return { x: lerp(x0, x1, u), y: -h * 4 * u * (1 - u), u, i, air: 1 }; } } return { x: t < .35 ? X0 : t < 1.85 ? 0 : 176, y: 0, air: 0, i: -1 }; };
+  const L = [.85, 1.35, 1.85], mem = { x: [], last: 9 }; // where the caster really touched down (the rules hop it toward the foe), remembered per cast
+  const spots = (t, S) => { if (t < .3 || t < mem.last - .2) mem.x = []; mem.last = t; for (let i = 0; i < 3; i++) if (t >= L[i] && mem.x[i] === undefined) mem.x[i] = A_X + S.A.dx; return mem.x; };
   return {
-    tick: (t, S) => { const p = hp(t); if (p.air) { S.A.dx = p.x - A_X; S.A.dy = p.y; S.A.sy = 1 + .14 * Math.sin(p.u * 3.14) - .0; S.A.sx = 1 - .08 * Math.sin(p.u * 3.14); } else if (t >= 1.85) { S.A.dx = 176 - A_X; } const lands = [.85, 1.35, 1.85]; for (const l of lands) if (t > l && t < l + .15) { S.A.sy = .85; S.A.sx = 1.12; S.shake = l > 1.5 ? 4 : 1.5; } if (t > 2.3) S.A.dx = lerp(176 - A_X, 0, ease(ph(t, 2.3, 2.6))); hitFoe(S, t, 1.85, { kb: 14, up: 4, sh: 0, col: c[1], d: .8, spin: 1.5 }); if (t > 1.85 && t < 2.0) S.T.sy = .78; S.A.tint = [c[2], .2 * env(t, .2, .35, 1.9, 2.3)]; },
     b: (g, t) => { wash(g, '#4a90e8', .1 * env(t, .3, .8, 1.8, 2.5)); },
-    m: (g, t) => { [[.85, 84], [1.35, 128], [1.85, 176]].forEach(([l, x], i) => { const e = ph(t, l, l + .9); if (e > 0 && e < 1) { g.save(); g.globalAlpha = .55 * (1 - e); fillEll(g, x, GY, 14 + i * 5 + 12 * e, 3, c[2]); g.restore(); } }); },
-    f: (g, t) => {
-      for (let i = 0; i < 3; i++) { const [a, x1, h] = hops[i], x0 = i ? hops[i - 1][1] : X0, u = ph(t, a, a + .5); if (u > 0 && u < 1) for (let k = 1; k < 9; k++) { const uu = Math.max(0, u - k * .05); puff(g, lerp(x0, x1, uu) + 4, GY - 28 - h * 4 * uu * (1 - uu), 1 + (9 - k) * .3, c[2], .5 - k * .05); } }
-      [[.85, 84, 0], [1.35, 128, 1], [1.85, 176, 2]].forEach(([l, x, i]) => { const e = ph(t, l, l + .55); if (e > 0 && e < 1) { splash(g, x, GY - 4, e, 20 + i * 18, c, 10 + i * 6); ring(g, x, GY, e, c[2], c[3], 22 + i * 18); } });
-      const e = ph(t, 1.85, 2.4); if (e > 0 && e < 1) { const hgt = 60 * easeO(e) * (1 - e * .5); g.save(); g.globalAlpha = 1 - e; for (let j = 0; j < hgt; j += 2) { const w = 10 + 9 * Math.sin(j * .15 + 1) * (1 - j / 90) - e * 4; px(g, 176 - w, GY - j, w * 2, 2, j % 6 < 3 ? c[1] : c[2]); px(g, 176 - w, GY - j, 2, 2, c[3]); } g.restore(); bam(g, 176, GY - 34, ph(t, 1.85, 2.2), c[3], c[2], 30); }
+    m: (g, t, S) => { const xs = spots(t, S); L.forEach((l, i) => { const e = ph(t, l, l + .9); if (e > 0 && e < 1 && xs[i] !== undefined) { g.save(); g.globalAlpha = .55 * (1 - e); fillEll(g, xs[i], GY, 14 + i * 5 + 12 * e, 3, c[2]); g.restore(); } }); },
+    f: (g, t, S) => {
+      const xs = spots(t, S), cx = A_X + S.A.dx, cy = GY + S.A.dy - 28;
+      if (S.A.dy < -2) for (let k = 1; k < 8; k++) puff(g, cx - 4 - k * 3, cy + 6 + k * 1.5, 1 + (8 - k) * .3, c[2], .5 - k * .05);
+      L.forEach((l, i) => { const e = ph(t, l, l + .55); if (e > 0 && e < 1 && xs[i] !== undefined) { splash(g, xs[i], GY - 4, e, 20 + i * 18, c, 10 + i * 6); ring(g, xs[i], GY, e, c[2], c[3], 22 + i * 18); } });
+      const e = ph(t, 1.85, 2.4); if (e > 0 && e < 1 && xs[2] !== undefined) { const x3 = Math.min(TG.x + S.T.dx - 12, xs[2] + 26), hgt = 60 * easeO(e) * (1 - e * .5); g.save(); g.globalAlpha = 1 - e; for (let j = 0; j < hgt; j += 2) { const w = 10 + 9 * Math.sin(j * .15 + 1) * (1 - j / 90) - e * 4; px(g, x3 - w, GY - j, w * 2, 2, j % 6 < 3 ? c[1] : c[2]); px(g, x3 - w, GY - j, 2, 2, c[3]); } g.restore(); bam(g, x3, GY - 34, ph(t, 1.85, 2.2), c[3], c[2], 30); }
     }
   };
 });

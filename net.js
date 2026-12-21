@@ -3,7 +3,7 @@
 // The host plays the left fighter (P), the guest the right one (E).
 (() => {
   const TICK = 1 / 60, INIT_D = 4, MAX_D = 16, HASH_EVERY = 20, HELD = 63; // HELD: the first six input bits are held keys (the rest are one-shot presses)
-  const NET_VER = '0.20.0'; // bump on every release: friends must run exactly the same game code to stay in sync
+  const NET_VER = '0.25.0'; // bump on every release: friends must run exactly the same game code to stay in sync
   const KEYS = ['l', 'r', 'guard', 'down', 'upHold', 'charge', 'up', 'dash', 'laneBack', 'laneFront', 'melee', 'ranged', 'special', 'special2', 'special3', 'beam', 'grab', 'tap', 'ability'];
   const enc = i => { let m = 0; for (let k = 0; k < KEYS.length; k++) if (i[KEYS[k]]) m |= 1 << k; return m; };
   const dec = m => { const o = {}; for (let k = 0; k < KEYS.length; k++) if (m & (1 << k)) o[KEYS[k]] = true; return o; };
@@ -59,13 +59,13 @@
   function refresh() {
     if (!N.linked) return;
     const mine = dexById(selYou), rival = N.rival ? dexById(N.rival.pk) : null, host = N.role === 'host', ok = verOk();
-    const thN = THEMES[host || !N.lobCfg ? themeIdx : N.lobCfg.theme] || THEMES[0], bestN = host || !N.lobCfg ? bestOf : N.lobCfg.best;
+    const thN = THEMES[host || !N.lobCfg ? OLT() : N.lobCfg.theme] || THEMES[0], bestN = host || !N.lobCfg ? bestOf : N.lobCfg.best;
     card('nMe', mine, 'YOU', myName(), specIdx(selYou)); card('nFr', rival, 'FRIEND', N.info && cleanName(N.info.name), N.rival && N.rival.spec);
     sendPick();
     $('nArenaName').textContent = thN.name || thN.id; $('nArenaPrev').style.backgroundImage = `url(${arThumb(thN)})`;
     $('nArenaPrev').classList.toggle('ro', !host); VAR.lobbyWx(host, N.lobCfg); $('nRounds').classList.toggle('ro', !host);
     for (const b of document.querySelectorAll('#nRounds .chip')) b.classList.toggle('sel', +b.dataset.r === bestN);
-    if (host) { const lk = themeIdx + ':' + bestOf + ':' + VAR.wxSel() + ':' + VAR.evOn() + ':' + VAR.hzOn(); if (lk !== N.lastLcfg) { N.lastLcfg = lk; send({ t: 'lcfg', theme: themeIdx, best: bestOf, wx: VAR.wxSel(), ev: VAR.evOn() ? 1 : 0, hz: VAR.hzOn() ? 1 : 0 }); } } // the guest sees the host's arena and rounds read-only
+    if (host) { const lk = OLT() + ':' + bestOf + ':' + VAR.wxSel() + ':' + VAR.evOn() + ':' + VAR.hzOn(); if (lk !== N.lastLcfg) { N.lastLcfg = lk; send({ t: 'lcfg', theme: OLT(), best: bestOf, wx: VAR.wxSel(), ev: VAR.evOn() ? 1 : 0, hz: VAR.hzOn() ? 1 : 0 }); } } // the guest sees the host's arena and rounds read-only
     for (const e of document.querySelectorAll('.nhost')) e.style.display = host ? '' : 'none';
     for (const e of document.querySelectorAll('.nguest')) e.style.display = host ? 'none' : '';
     $('nGo').disabled = !rival || !ok;
@@ -146,7 +146,7 @@
   }
   function fight() {
     if (N.role !== 'host' || !N.rival || !verOk()) return;
-    const cfg = { seed: (nativeRnd() * 4294967296) >>> 0, pa: selYou, pb: N.rival.pk, spP: specIdx(selYou), spE: N.rival.spec, abP: abSlugOf(dexById(selYou)), abE: N.rival.ab, bestOf, theme: themeIdx, wx: VAR.wxSel(), ev: VAR.evOn() ? 1 : 0, hz: VAR.hzOn() ? 1 : 0, sprite: spriteStyle, gm: [GM.dmg, GM.sta, GM.ki, GM.fat, GM.ab], names: [myName(), N.info.name] };
+    const cfg = { seed: (nativeRnd() * 4294967296) >>> 0, pa: selYou, pb: N.rival.pk, spP: specIdx(selYou), spE: N.rival.spec, abP: abSlugOf(dexById(selYou)), abE: N.rival.ab, bestOf, theme: OLT(), wx: VAR.wxSel(), ev: VAR.evOn() ? 1 : 0, hz: VAR.hzOn() ? 1 : 0, sprite: spriteStyle, gm: [GM.dmg, GM.sta, GM.ki, GM.fat, GM.ab], names: [myName(), N.info.name] };
     send({ t: 'start', cfg }); begin(cfg);
   }
   function begin(cfg) {

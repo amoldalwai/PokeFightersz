@@ -167,24 +167,38 @@
   }
 
   // ---- 9. decoy: a clone that shoots and soaks three projectiles
+  // The clone is a second, fully animated copy of the owner: it goes through the same sprite pipeline as every fighter (idle loop, firing pose, hit reaction) on one of the spare
+  // fighter elements of the challenge mode (C and D), and it always turns to face the foe. Without a free element it falls back to a still copy, turned the right way.
+  function decoyPuppet(f) {
+    const id = spareEl(); if (!id || !f.set) return null;
+    try { return newPuppet(f.p, f.set, f.side * 2, id, f); } catch (x) { return null; }
+  }
+  function killDecoy(e) { dropPuppet(e.pup); e.pup = null; }
   ARCH.decoy = {
     cost: 16, cool: 8, range: [0, 9999], dur: .6, when: f => !V.S.ents.some(e => e.kind === 'decoy' && e.owner === f),
-    start(f, o, a) { spawn({ kind: 'decoy', owner: f, x: clamp(f.x + f.face * 120, WALL_L + 40, WALL_R - 40), hp: 3, shot: .6, lane: f.lp, ty: a.ty, life: 6, upd: uDecoy, draw: dDecoy }); puff(f.x, GROUND, 8, 'rgba(235,235,235,.6)', 90); sfx('whip'); },
+    start(f, o, a) { spawn({ kind: 'decoy', owner: f, x: clamp(f.x + f.face * 120, WALL_L + 40, WALL_R - 40), hp: 3, shot: .6, lane: f.lp, ty: a.ty, life: 6, upd: uDecoy, draw: dDecoy, pup: decoyPuppet(f), kill: killDecoy }); puff(f.x, GROUND, 8, 'rgba(235,235,235,.6)', 90); sfx('whip'); },
     tick(f) { f.vx = 0; },
   };
   function uDecoy(e, dt) {
-    const f = e.owner, c = center(f); e.shot -= dt;
-    if (e.shot <= 0 && Math.abs(other(f).x - e.x) < 700) { e.shot = .9; shard(f, e.x + f.face * 20, c.y, f.face * 520, 0, D(f, 15), e.ty, 1.4, 10); }
-    for (const p of projectiles) if (p.owner !== f && p.life > 0 && !p.nodmg && Math.abs(p.x - e.x) < 40 && Math.abs(p.y - c.y) < 70) { p.life = 0; e.hp--; spark(e.x, c.y, '#fff', 8); floatText(e.x, c.y - 50, 'DECOY', '#ddd', 16); }
-    for (const x of V.S.ents) if (x.owner !== f && x.kind !== 'decoy' && x.dmg && x.vx !== undefined && Math.abs(x.x - e.x) < 40 && Math.abs(x.y - c.y) < 70 && !x.dead) { x.dead = true; e.hp--; spark(e.x, c.y, '#fff', 8); }
+    const f = e.owner, c = center(f), foe = other(f), d = Math.sign(foe.x - e.x) || f.face, p = e.pup; e.shot -= dt;
+    if (p) { p.x = e.x; p.lp = f.lp; p.lane = f.lane; p.lift = f.lift; p.z = 0; p.face = d; p.vx = 0; p.hitT = Math.max(0, p.hitT - dt); p.flash = Math.max(0, p.flash - dt); if (p.act) { p.act.t += dt; if (p.act.t > .45) p.act = null; } }
+    if (e.shot <= 0 && Math.abs(foe.x - e.x) < 700) { e.shot = .9; if (p) p.act = { name: 'ranged', t: 0, fired: true }; shard(f, e.x + d * 20, c.y, d * 520, 0, D(f, 15), e.ty, 1.4, 10); }
+    const soak = () => { e.hp--; spark(e.x, c.y, '#fff', 8); if (p) { p.hitT = .26; p.flash = .12; } };
+    for (const q of projectiles) if (q.owner !== f && q.life > 0 && !q.nodmg && Math.abs(q.x - e.x) < 40 && Math.abs(q.y - c.y) < 70) { q.life = 0; soak(); floatText(e.x, c.y - 50, 'DECOY', '#ddd', 16); }
+    for (const x of V.S.ents) if (x.owner !== f && x.kind !== 'decoy' && x.dmg && x.vx !== undefined && Math.abs(x.x - e.x) < 40 && Math.abs(x.y - c.y) < 70 && !x.dead) { x.dead = true; soak(); }
     if (e.hp <= 0) { puff(e.x, GROUND, 8, 'rgba(235,235,235,.6)', 90); return false; }
   }
   function dDecoy(g, e) {
-    const f = e.owner, el = f.el, cy = center(f).y, h = f.h * 1.05; g.save(); g.globalAlpha = .55 + .1 * Math.sin(now * 8);
-    const ok = el && ((el.tagName === 'CANVAS' && el.width) || (el.tagName === 'IMG' && el.complete && el.naturalWidth));
-    if (ok) { const w0 = el.tagName === 'CANVAS' ? el.width : el.naturalWidth, h0 = el.tagName === 'CANVAS' ? el.height : el.naturalHeight, s = h / h0; g.translate(e.x, GROUND + laneY(f)); g.scale(f.face < 0 ? -1 : 1, 1); try { g.drawImage(el, -w0 * s / 2, -h, w0 * s, h); } catch (x) { } }
-    else { glow(g, e.x, cy, f.h * .6, cols(e.ty)); }
-    g.restore(); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .25; g.fillStyle = cols(e.ty)[1]; g.beginPath(); g.ellipse(e.x, cy, f.w * .45, f.h * .5, 0, 0, 6.283); g.fill(); g.restore();
+    const f = e.owner, el = f.el, cy = center(f).y, h = f.h * 1.05, p = e.pup;
+    if (p) { p.x = e.x; renderFighter(p); } // the real sprite pipeline draws it on its own element
+    else {
+      g.save(); g.globalAlpha = .55 + .1 * Math.sin(now * 8); const toFoe = Math.sign(other(f).x - e.x) || f.face;
+      const ok = el && ((el.tagName === 'CANVAS' && el.width) || (el.tagName === 'IMG' && el.complete && el.naturalWidth));
+      if (ok) { const w0 = el.tagName === 'CANVAS' ? el.width : el.naturalWidth, h0 = el.tagName === 'CANVAS' ? el.height : el.naturalHeight, s = h / h0; g.translate(e.x, GROUND + laneY(f)); g.scale(!f.pmd && toFoe > 0 ? -1 : 1, 1); try { g.drawImage(el, -w0 * s / 2, -h, w0 * s, h); } catch (x) { } } // the artwork looks left; the sheet frames of a PMD sprite already face the owner's way
+      else { glow(g, e.x, cy, f.h * .6, cols(e.ty)); }
+      g.restore();
+    }
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = p ? .14 : .25; g.fillStyle = cols(e.ty)[1]; g.beginPath(); g.ellipse(e.x, cy, f.w * .45, f.h * .5, 0, 0, 6.283); g.fill(); g.restore();
   }
 
   // ---- 10. push and pull wave: shoves the foe away, then drags it back

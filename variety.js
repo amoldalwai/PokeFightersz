@@ -166,11 +166,17 @@ const VAR = (() => {
     const el = document.querySelector('#nameB small'); if (!el || !E) return;
     const st = STYLES[S.style && S.style[E.side]], txt = (E.ability && E.ability.name || '') + (st ? ' \u00b7 ' + st.n : ''); if (el.textContent !== txt) el.textContent = txt;
   }
-  const pickStyle = () => { const pool = selDiff === 'Easy' ? ['rusher', 'zoner', 'turtle', 'counter'] : STYLE_IDS; return pool[Math.floor(Math.random() * pool.length)]; }; // Easy never meets the tricky styles
+  const pickStyle = f => { // a fighter's style leans toward what its own stats are good at; the tricky and Easy rules are unchanged
+    const pool = selDiff === 'Easy' ? ['rusher', 'zoner', 'turtle', 'counter'] : STYLE_IDS, p = f && f.p;
+    if (!p) return pool[Math.floor(Math.random() * pool.length)];
+    const tr = p.types.some(t => ['ghost', 'psychic', 'dark', 'bug', 'poison', 'fairy', 'flying'].includes(t)) ? 25 : 0, sc = { rusher: p.spe * .6 + p.atk * .4, berserker: p.atk * .7 + p.hp * .3, zoner: p.spa * .8 + p.spe * .2, sniper: p.spa * .9, trapper: p.spa * .4 + p.spd * .3 + p.def * .2 + (p.types.includes('ghost') || p.types.includes('grass') ? 20 : 0), counter: (p.def + p.hp) * .5, turtle: (p.def + p.spd) * .5, trickster: p.spe * .5 + tr };
+    const w = pool.map(id => 1 + Math.max(0, (sc[id] || 60) - 60) / 22); let r = Math.random() * w.reduce((s, x) => s + x, 0);
+    for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; } return pool[pool.length - 1];
+  };
   function aiOpts(f, o, opts) {
     if (!aiOn() || !f.isAI) return;
     if (!S.style) S.style = {};
-    if (!S.style[f.side]) { S.style[f.side] = S.fixedStyle || pickStyle(); floatText(f.x, top(f) - 30, STYLES[S.style[f.side]].n + ' STYLE', '#ffd0a0', 20); }
+    if (!S.style[f.side]) { S.style[f.side] = S.fixedStyle || pickStyle(f); floatText(f.x, top(f) - 30, STYLES[S.style[f.side]].n + ' STYLE', '#ffd0a0', 20); }
     if (practice && S.forceStyle) S.style[f.side] = S.forceStyle;
     const st = STYLES[S.style[f.side]]; if (!st) return; tag();
     const dd = Math.abs(o.x - f.x), evk = S.ev && S.ev.key, spg = evk === 'springs' && S.ents.find(e => e.springs);
@@ -313,10 +319,11 @@ const VAR = (() => {
     for (const f of [P, E]) if (f.vr && f.vr.magT > 0 && !f.dead) for (const p of pickups) if (p.life > 0 && p.kind !== 'bomb' && p.y >= GROUND - 40 && Math.abs(f.x - p.x) < 1100) p.x += Math.sign(f.x - p.x) * Math.min(Math.abs(f.x - p.x), 520 * dt); // magnet: pickups slide to its holder
     events(dt); if (VAR.extraWorld) VAR.extraWorld(dt);
     for (const e of S.ents) { e.t += dt; if (e.upd(e, dt) === false || e.t > e.life) e.dead = true; }
-    if (S.ents.some(e => e.dead)) S.ents = S.ents.filter(e => !e.dead);
+    if (S.ents.some(e => e.dead)) { for (const e of S.ents) if (e.dead && e.kill) { e.kill(e); e.kill = null; } S.ents = S.ents.filter(e => !e.dead); } // kill: an entity that owns a page element (the animated clone) hands it back
   }
 
   function reset() {
+    for (const e of S.ents) if (e.kill) { e.kill(e); e.kill = null; }
     S.ents = []; S.pkT = rnd(10, 16); S.wxT = rnd(30, 45); S.hzwT = rnd(55, 75); S.lgT = rnd(32, 48); S.lowG = 0; S.cheer = false;
     if (!P || !E) return;
     if (rounds && rounds.n <= 1) { S.style = null; S.rule = S.nextRule || null; S.nextRule = null; S.ruleShown = false; }

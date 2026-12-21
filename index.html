@@ -96,6 +96,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 #cine canvas{position:absolute;left:0;top:0}
 #cineImg{position:absolute;image-rendering:pixelated;filter:drop-shadow(0 0 14px rgba(255,255,255,.7))}
 #cineTxt{position:absolute;left:0;right:0;bottom:46px;text-align:center;font-size:58px;font-weight:bold;font-style:italic;letter-spacing:3px}
+#cineTxt.big{font-size:72px;bottom:40px}#cineTxt small{display:block;font-size:24px;letter-spacing:6px;margin-top:-4px}
 /* touch controls: icons only, kept faint so the fight stays visible */
 #touch{position:absolute;inset:0;pointer-events:none}
 .btn{position:absolute;border-radius:50%;background:rgba(224,120,64,.38);border:2px solid rgba(255,200,160,.5);color:rgba(255,235,220,.95);display:flex;align-items:center;justify-content:center;pointer-events:auto;overflow:hidden;transition:transform .07s,box-shadow .12s}
@@ -422,6 +423,33 @@ body.mob #practiceUI{display:none}
 .ar.sel{border-color:#37e06a;box-shadow:0 0 0 1px rgba(55,224,106,.4),0 0 22px rgba(55,224,106,.35)}
 .ar:active{transform:scale(.97)}
 #arPager{flex:none;width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px 10px;min-height:38px}
+#arHead .chip{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#e8edff;font:700 13px var(--ui);padding:6px 14px}
+#arHead .chip.sel{background:linear-gradient(135deg,#ffe27a,#ffb73a);color:#2b1c00;border-color:transparent}
+.ar.add{display:flex;flex-direction:column;align-items:center;justify-content:center;border-style:dashed;border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.05)}
+.ar.add span{font:300 44px/1 var(--ui);color:#ffe27a}
+.ar.add b{position:static;background:none;padding:4px 0 0}
+.ar .arx{position:absolute;top:6px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.35);color:#fff;font:700 13px/24px var(--ui);text-align:center;text-decoration:none}
+.ar .arx[data-ed]{left:6px}.ar .arx.d{left:38px}
+#mapEd{--ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-family:var(--ui);background:radial-gradient(110% 90% at 50% -10%,#22337a 0,#0d1330 55%,#070a18 100%);justify-content:flex-start;align-items:stretch;z-index:7;text-align:left}
+#mapEd button,#mapEd input{font-family:var(--ui)}
+#mapEd .chip{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#e8edff;font:700 13px var(--ui);padding:6px 13px}
+#mapEd .chip.sel{background:linear-gradient(135deg,#ffe27a,#ffb73a);color:#2b1c00;border-color:transparent}
+#mapEd .chip:disabled{opacity:.35}
+#meHead{flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px 6px}
+#meTitle{flex:1;font-weight:800;letter-spacing:2.5px;font-size:16px}
+#meBody{flex:1;min-height:0;display:flex;gap:14px;padding:6px 12px 12px}
+#mePrevWrap{flex:1.2;min-width:0;display:flex;flex-direction:column;gap:6px;justify-content:center}
+#mePrev{width:100%;aspect-ratio:2/1;border-radius:14px;border:2px solid rgba(255,255,255,.18);background:#111;touch-action:none;cursor:grab}
+#meHint{font-size:12px;color:#9fb0d8}#meMsg{font-size:12px;color:#ff9a8a;min-height:14px}
+#mePanel{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
+#meTabs{display:flex;gap:6px}#meTabs .chip{flex:1;padding:6px 4px;font-size:12px}
+.mePg{display:none;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;flex-direction:column;gap:6px}.mePg.on{display:flex}
+.meL{font:800 10px var(--ui);letter-spacing:1.5px;color:#9fb0d8;margin-top:4px}
+.meChips{display:flex;flex-wrap:wrap;gap:6px}
+#meName{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);border-radius:10px;color:#fff;font:600 15px var(--ui);padding:7px 10px;outline:none}
+#mapEd input[type=range]{width:100%}
+#meDel{background:rgba(5,8,20,.8);justify-content:center;align-items:center;z-index:8}
+#meDelBox{background:#141c3c;border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:18px 22px;display:flex;flex-direction:column;gap:14px;align-items:center;font:700 16px var(--ui)}
 #arPager .pgb{min-width:34px;height:32px;padding:0 8px;border-radius:99px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#e8edff;font:700 14px var(--ui);cursor:pointer}
 #arPager .pgb.sel{background:linear-gradient(135deg,#ffe27a,#ffb73a);color:#2b1c00;border-color:transparent}
 #arPager .pgb:disabled{opacity:.3;cursor:default}
@@ -1233,9 +1261,30 @@ body.lab #touch .btn.ab{display:none}
 <div id="tbFoot"><div id="tbMsg"></div><button class="chip pillb" id="tbMoves">MOVES</button><button class="go" id="tbGo">FIGHT!</button><button class="go" id="tbNew">NEW TOURNAMENT</button></div>
 </div>
 <div class="ov" id="arenaPane">
-<div id="arHead"><button class="chip" id="arClose" data-ic="arrow-left">BACK</button><div id="arTitle">CHOOSE ARENA</div><div id="arCount"></div></div>
+<div id="arHead"><button class="chip" id="arClose" data-ic="arrow-left">BACK</button><div id="arTitle">CHOOSE ARENA</div><button class="chip sel" id="arTabAll">ARENAS</button><button class="chip" id="arTabMy">MY MAPS</button><div id="arCount"></div></div>
 <div id="arGrid"></div>
 <div id="arPager"></div>
+</div>
+<div class="ov" id="mapEd">
+<div id="meHead"><button class="chip" id="meBack">BACK</button><div id="meTitle">NEW MAP</div><button class="chip" id="meNext">NEXT</button><button class="chip sel" id="meSave">SAVE</button></div>
+<div id="meBody">
+<div id="mePrevWrap"><canvas id="mePrev" width="640" height="320"></canvas><div id="meHint"></div><div id="meMsg"></div></div>
+<div id="mePanel">
+<div id="meTabs"><button class="chip" data-t="pic">1 PICTURE</button><button class="chip" data-t="floor">2 FLOOR</button><button class="chip" data-t="info">3 DETAILS</button></div>
+<div class="mePg" data-p="pic"><button class="chip sel" id="mePick">CHOOSE PICTURE</button><label class="meL">ZOOM</label><input type="range" id="meZoom" min="1" max="4" step="0.01" value="1"></div>
+<div class="mePg" data-p="floor"><label class="meL">FLOOR LINE</label><input type="range" id="meFloor" min="0.6" max="0.95" step="0.005" value="0.8"></div>
+<div class="mePg" data-p="info">
+<label class="meL">NAME</label><input type="text" id="meName" maxlength="24" placeholder="My Map" autocomplete="off">
+<label class="meL">TERRAIN</label><div class="meChips" id="meKinds"></div>
+<label class="meL">AMOUNT</label><div class="meChips" id="meAmt"></div>
+<label class="meL">TIME OF DAY</label><div class="meChips" id="meTod"></div>
+<label class="meL">HAZARD</label><div class="meChips" id="meHaz"></div>
+<label class="meL">EFFECT</label><div class="meChips" id="meAmb"></div>
+</div>
+</div>
+</div>
+<input type="file" id="meFile" accept="image/*" style="display:none">
+<div class="ov" id="meDel"><div id="meDelBox"><div id="meDelTxt"></div><div class="meChips"><button class="chip" id="meDelNo">CANCEL</button><button class="chip sel" id="meDelYes">DELETE</button></div></div></div>
 </div>
 <div class="ov" id="labPane">
     <div id="labHead"><button class="chip pillb" id="labBack" data-ic="arrow-left">BACK</button><div id="labTitle">MOVE LAB</div><button class="chip pillb" id="labPick" data-ic="swap-horizontal">CHANGE POKÉMON</button></div>
@@ -1348,6 +1397,7 @@ body.lab #touch .btn.ab{display:none}
             <div class="oitem"><div class="t"><b>Ki regen</b></div><div class="osl"><input type="range" class="vr" id="gK" min="5" max="30"><span class="vo" id="oK"></span></div></div>
             <p class="oest" id="gEst"></p>
 <div class="oitem"><div class="t"><b>Move fatigue</b><small>Casting the same long-range move more than 6 times in a short while weakens it: -12% per extra cast, down to -50%, recovering about every 3 s. Applies to both fighters; online matches use the host's choice.</small></div><div class="seg"><button class="fatchip" data-f="1">On</button><button class="fatchip" data-f="0">Off</button></div></div>
+<div class="oitem"><div class="t"><b>Smart AI</b><small>The computer fights with a plan: it punishes a missed attack, follows a hit with a string or a grab, reads the pattern of your last moves and now and then parries. Off uses the old dice-roll AI. Offline fights only.</small></div><div class="seg"><button class="brainchip" data-f="1">On</button><button class="brainchip" data-f="0">Off</button></div></div>
 <div class="oitem"><div class="t"><b>Taunts</b><small>Speech bubbles that react to the fight: health, combos, status, tired moves, parries and the final seconds. Reduced keeps only those and slows them down. Online matches start with Off unless you pick a mode here.</small></div><div class="seg"><button class="tauntchip" data-t="on">On</button><button class="tauntchip" data-t="reduced">Reduced</button><button class="tauntchip" data-t="off">Off</button></div></div>
           </div>
         </section>
@@ -1401,6 +1451,7 @@ body.lab #touch .btn.ab{display:none}
 <script src="data/dexinfo.js"></script>
 <script src="data/typefx.js"></script>
 <script src="data/sigfx.js"></script>
+<script src="data/newfx.js"></script>
 <script src="data/morefx.js"></script>
 <script src="data/specfx.js"></script>
 <script src="data/movefix.js"></script>
@@ -1429,6 +1480,7 @@ body.lab #touch .btn.ab{display:none}
 <script src="data/worldroster.js"></script>
 <script src="data/pmd8.js"></script>
 <script src="world.js"></script>
+<script src="mymaps.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="detmath.js"></script>
 <script src="net.js"></script>
