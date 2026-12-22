@@ -72,6 +72,59 @@ Object.assign(CHL, (() => {
     ai(c, f, inp) { if (f !== CHL.E2) return; const big = E.act && (E.act.name === 'beam' || E.act.name === 'sp'); if (big) { inp.beam = inp.special = inp.special2 = inp.special3 = false; } inp.beam = false; },
     timeUp(c) { c.out = 'SURVIVED'; CHL.finish(true, 'SURVIVED!'); },
     hud: c => ({ t: 'DUAL HUNT', line: `DEFEATED ${(E.dead ? 1 : 0) + (CHL.E2 && CHL.E2.dead ? 1 : 0)} / 2`, bars: [bar(E.hp / E.maxhp, '#ff4a8a', nm(E.p.name).toUpperCase(), 'R'), bar(CHL.E2 ? CHL.E2.hp / CHL.E2.maxhp : 0, '#ff7ab0', CHL.E2 ? nm(CHL.E2.p.name).toUpperCase() : '', 'R')] }) };
+  // three-way battle: you and two full-strength AI fighters, everyone fights everyone. All the fighting rules are in game.js (other/foesOf); this only sets it up and picks who targets whom
+  const triAll = () => [P, E, CHL.E2].filter(f => f && !f.dead);
+  function triPick(f) {
+    const o = triAll().filter(v => v !== f); if (!o.length) return null; const L = triLead(); const cur = f.ffaFoe && !f.ffaFoe.dead ? f.ffaFoe : null; let best = null, bs = 1e9;
+    if (f !== P && f.huntT > 0 && f.huntV && !f.huntV.dead && f.huntV !== f) return f.huntV; // a hunt in progress: keep chasing the one picked, however far away
+    for (const v of o) { let s = Math.abs(v.x - f.x); if (f !== P) { if (v === L) s -= 220;  s += (v.hp / v.maxhp) * 160; if (v === f.ffaBy && now - f.ffaByAt < 2.5) s -= 260; } if (v === cur) s -= f === P ? 90 : 110; if (s < bs) { bs = s; best = v; } }
+    return best;
+  }
+  function triLead() { // the fighter 20 or more HP points ahead of both others: the AIs add a bonus to target it
+    const a = triAll().sort((x, y) => y.hp / y.maxhp - x.hp / x.maxhp); return a.length >= 3 && (a[0].hp / a[0].maxhp - a[1].hp / a[1].maxhp) >= .2 ? a[0] : null;
+  }
+  const TRI_WARN = 88, TRI_START = 90, TRI_END = 180, TRI_HALF = 1500, TRI_MIN = 600;
+  function triTag(g, f, y, name, col) {
+    g.save(); g.font = '800 12px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const tw = g.measureText(name).width + 18;
+    g.fillStyle = 'rgba(8,10,26,.86)'; g.beginPath(); rrect(g, f.x - tw / 2, y - 22, tw, 18, 9); g.fill(); g.strokeStyle = col; g.lineWidth = 2; g.stroke(); g.fillStyle = '#fff'; g.fillText(name, f.x, y - 12.5);
+    const w = 128, h = 10, x = f.x - w / 2, pct = clamp(f.hp / f.maxhp, 0, 1);
+    g.fillStyle = 'rgba(0,0,0,.7)'; g.beginPath(); rrect(g, x - 2, y - 2, w + 4, h + 4, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); rrect(g, x, y, w, h, 5); g.fill();
+    if (pct > 0) { g.fillStyle = pct > .55 ? '#41e07a' : pct > .25 ? '#ffc93a' : '#ff3a3a'; g.beginPath(); rrect(g, x, y, Math.max(6, w * pct), h, 5); g.fill(); }
+    g.restore();
+  }
+  D.tri = { name: 'Three-Way Battle', ic: 'sword-clash', c: '#ff7a3a', goal: 'LAST ONE STANDING', blurb: 'You and two full-strength opponents in one arena. Everyone fights everyone, and the last one standing wins.', rules: ['The AIs fight each other as well as you', 'Beams and shots hit whoever is in the way', 'If you fall, watch the two finish: it counts as failed', 'Higher levels: tougher AIs, and a legendary on Hard'], time: () => 240,
+    setup(c) {
+      const hm = [.85, 1, 1.15][c.lv], p2 = dexById(c.id2), E2 = makeFighter(p2, 1, true, DIFF[selDiff].hp * hm, c.set2); E2.el = $((E2.pmd || E2.anim ? 'cv' : 'img') + 'C');
+      E.maxhp *= hm; E.hp = E.hpTrail = E.maxhp; c.ffa = true; c.pt = 0; CHL.E2 = E2; pkDone = true;
+      const mid = WORLD_W / 2, xs = [-560, 0, 560]; for (let i = 2; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]]; }
+      [P, E, E2].forEach((f, i) => { f.x = mid + xs[i]; f.face = xs[i] > 0 ? -1 : xs[i] < 0 ? 1 : Math.random() < .5 ? 1 : -1; });
+      prepFighters([[E2, 'C']]); applyOutline(); E2.el.style.display = ''; document.body.classList.add('triOn');
+      for (const f of [P, E, E2]) f.ffaFoe = triPick(f);
+    },
+    tick(c, dt) {
+      if (c.t >= TRI_WARN && !c.warned) { c.warned = true; showMsg('WALLS CLOSING IN', 1800); shake = Math.max(shake, 10); sfx('boom'); }
+      if (c.t >= TRI_START) { const hw = TRI_HALF - (TRI_HALF - TRI_MIN) * clamp((c.t - TRI_START) / (TRI_END - TRI_START), 0, 1); WALL_L = WORLD_W / 2 - hw; WALL_R = WORLD_W / 2 + hw; }
+      for (const f of [E, CHL.E2]) { // every few seconds each AI rolls whether to go after you or fight whoever is nearest, so hiding at the edge never lets them ignore you
+        if (!f || f.dead) continue; f.huntT = (f.huntT || 0) - dt; if (f.huntT > 0) continue;
+        const chase = !P.dead && Math.random() < [.4, .5, .6][c.lv]; f.huntV = chase ? P : null; f.huntT = chase ? 3 + Math.random() * 3 : 2 + Math.random() * 3; if (chase) f.ffaFoe = P;
+      }
+      c.pt -= dt; if (c.pt <= 0) { c.pt = .2; for (const f of [P, E, CHL.E2]) if (f && !f.dead) f.ffaFoe = triPick(f); }
+    },
+    dmg: (c, att) => att === P ? 1 : [.85, 1, 1.12][c.lv],
+    hit(c, att, def, d, bl) { if (!bl && d > 0 && att && att !== def) { def.ffaBy = att; def.ffaByAt = now; } },
+    tgt(c) { const f = P.ffaFoe; return f && !f.dead ? f : !E.dead ? E : CHL.E2 || E; },
+    partKo(c, def) {
+      const a = triAll(); if (a.length >= 2) { if (def === P) { c.out = 'YOU FELL FIRST'; showMsg('YOU ARE OUT', 1800); } return true; }
+      c.out = a[0] === P ? 'LAST ONE STANDING' : 'YOU FELL FIRST'; CHL.finish(a[0] === P, ''); return true;
+    },
+    timeUp(c) { const a = triAll().sort((x, y) => y.hp / y.maxhp - x.hp / x.maxhp)[0]; c.out = a === P ? 'MOST HP LEFT' : 'NOT THE LAST ONE'; CHL.finish(a === P, 'TIME UP'); },
+    end() { document.body.classList.remove('triOn'); WALL_L = WORLD_W / 2 - 1500; WALL_R = WORLD_W / 2 + 1500; for (const f of [P, E, CHL.E2]) if (f) { f.ffaFoe = null; f.ffaBy = null; f.huntV = null; f.huntT = 0; } },
+    hud: c => ({ t: 'THREE-WAY', line: 'ALIVE ' + triAll().length + ' / 3', sub: P.dead ? 'YOU ARE OUT: WATCH THE FINISH' : c.t >= TRI_WARN && c.t < TRI_WARN + 4 ? 'THE WALLS ARE CLOSING IN' : c.t < 4 ? 'LAST ONE STANDING WINS' : '' }),
+    back(c, g) { // the closing walls: striped panels from the edge of the arena outwards
+      if (c.t < TRI_WARN) return; const lit = c.t < TRI_START && Math.floor(now * 4) % 2 === 0, a = lit ? .8 : .5;
+      for (const [x, d] of [[WALL_L, -1], [WALL_R, 1]]) { g.save(); g.globalAlpha = a; const gr = g.createLinearGradient(x, 0, x + d * 260, 0); gr.addColorStop(0, '#ff6a3a'); gr.addColorStop(1, 'rgba(255,106,58,0)'); g.fillStyle = gr; g.fillRect(Math.min(x, x + d * 260), 0, 260, GROUND + 60); g.fillStyle = '#ff6a3a'; g.fillRect(x - 4, 0, 8, GROUND + 60); g.restore(); }
+    },
+    front(c, g) { for (const f of [P, E, CHL.E2]) { if (!f || f.dead) continue; triTag(g, f, GROUND + laneY(f) - f.z - f.lift - f.h - 30, f === P ? 'YOU' : nm(f.p.name).toUpperCase(), f === P ? '#3ad0ff' : '#ff7a3a'); } } };
   D.blood = { name: 'Bloodrush', ic: 'dripping-blade', c: '#e0203a', goal: 'WIN BY KO', blurb: 'You bleed HP every second. Landing hits heals you, so hiding loses.', rules: ['HP drains 1 to 2% per second', 'Every hit heals 25% of the damage (max 15% HP)', 'The drain pauses 1 s after a hit; no berries'], time: () => 180,
     setup(c) { c.drain = [.01, .015, .02][c.lv]; c.pause = 0; c.eLast = E.hp; c.dripT = 0; pkDone = true; },
     tick(c, dt) { if (c.pause > 0) c.pause -= dt; else { P.hp -= P.maxhp * c.drain * dt; c.dripT -= dt; if (c.dripT <= 0) { c.dripT = .3; spark(P.x + rnd(-20, 20), GROUND - P.h * .5, '#d01030', 2, 60); } if (P.hp <= 0) { P.hp = 0; ko(P, E); } } E.hp = Math.min(E.hp, c.eLast); c.eLast = E.hp; },
@@ -137,7 +190,7 @@ Object.assign(CHL, (() => {
   D.legend = { name: 'Defeat a Legend', ic: 'dragon-head', c: '#9a7aff', goal: 'WIN BY KO', blurb: 'A random legendary from the 15 strongest takes you on. You get a head start.', rules: ['The rival is one of the 15 strongest legendaries', 'You get bonus HP and damage (more on Easy)', 'It deals a little less on Easy and Normal'], time: () => 180,
     setup(c) { P.maxhp *= [1.4, 1.3, 1.2][c.lv]; P.hp = P.hpTrail = P.maxhp; },
     dmg: (c, att) => att === E ? [.8, .9, 1][c.lv] : [1.15, 1.1, 1.05][c.lv], hud: c => ({ t: 'LEGEND', line: nm(E.p.name).toUpperCase() }) };
-  const ORDER = ['laststand', 'hunter', 'unbreakable', 'evolve', 'rescue', 'portal', 'dual'], NEWC = ['legend', 'shift', 'blood', 'rage', 'walls', 'blackout', 'hill', 'mirror', 'combo', 'lava'];
+  const ORDER = ['laststand', 'hunter', 'unbreakable', 'evolve', 'rescue', 'portal', 'dual'], NEWC = ['tri', 'legend', 'shift', 'blood', 'rage', 'walls', 'blackout', 'hill', 'mirror', 'combo', 'lava'];
 
   // ---------------------------------------------------------------- drawing for the world objects
   // while you hold the action button in a zone: a beam from your Pokemon to the objective; otherwise a key prompt above it
@@ -181,6 +234,7 @@ Object.assign(CHL, (() => {
     evolve: [['clockwise-rotation', 'SWAP / 15 s'], ['nested-hearts', 'ONE SHARED POOL'], ['shield-reflect', '0.8 s SAFE']],
     rescue: [['padlock', 'HOLD TO OPEN'], ['stopwatch', '5 s IN THE ZONE'], ['checked-shield', 'GUARD KEEPS IT']],
     portal: [['bullseye', 'HOLD 3 s'], ['crossed-swords', 'RIVAL RACES'], ['alarm-clock', 'OPENS / 20 s']],
+    tri: [['sword-clash', 'FREE-FOR-ALL'], ['crossed-swords', 'AIs FIGHT EACH OTHER'], ['trophy', 'LAST ONE STANDING']],
     dual: [['crossed-swords', '2 ENEMIES'], ['nested-hearts', 'YOU +25% HP'], ['shield-impact', 'ENEMY 2 SOFTER']],
     legend: [['dragon-head', 'LEGENDARY RIVAL'], ['nested-hearts', 'YOU: BONUS HP'], ['fist', 'YOU: BONUS DAMAGE']],
     shift: [['butterfly', 'YOU CHANGE / 20 s'], ['nested-hearts', 'HP CARRIES OVER'], ['shield-reflect', '0.8 s SAFE']],
@@ -192,7 +246,7 @@ Object.assign(CHL, (() => {
     mirror: [['sword-clash', 'SAME MOVES'], ['shield-reflect', 'NO EDGE'], ['target-arrows', 'PURE SKILL']],
     combo: [['fist', '8 / 12 / 16 HITS'], ['stopwatch', '60 s'], ['shield-impact', 'HIT BREAKS IT']],
     lava: [['volcano', 'LAVA PATCHES'], ['alarm-clock', 'WARNING FIRST'], ['boot-kick', 'PUSH IT IN']]
-  }, GOAL_IC = { legend: 'crossed-swords', shift: 'crossed-swords', laststand: 'crossed-swords', hunter: 'stopwatch', unbreakable: 'stopwatch', evolve: 'trophy', rescue: 'padlock', portal: 'magic-portal', dual: 'stopwatch', blood: 'crossed-swords', rage: 'crossed-swords', walls: 'crossed-swords', blackout: 'crossed-swords', hill: 'bullseye', mirror: 'crossed-swords', combo: 'fist', lava: 'crossed-swords' };
+  }, GOAL_IC = { tri: 'crossed-swords', legend: 'crossed-swords', shift: 'crossed-swords', laststand: 'crossed-swords', hunter: 'stopwatch', unbreakable: 'stopwatch', evolve: 'trophy', rescue: 'padlock', portal: 'magic-portal', dual: 'stopwatch', blood: 'crossed-swords', rage: 'crossed-swords', walls: 'crossed-swords', blackout: 'crossed-swords', hill: 'bullseye', mirror: 'crossed-swords', combo: 'fist', lava: 'crossed-swords' };
   const owned = id => owns(id);
   function card(id) {
     const d = D[id], m = (rec[id] && rec[id].m) || [0, 0, 0], ch = CHIPS[id] || [];
@@ -215,6 +269,7 @@ Object.assign(CHL, (() => {
     const d = D[id], you = selYou; newOpp(); let rival = id === 'mirror' ? you : id === 'legend' ? pickLegend(lvl, you) : id === 'waves' ? CHL.waves.first(you) : oppId;
     saved = { bo: bestOf, diff: selDiff, rival: selRival }; bestOf = 1; selDiff = LV[lvl]; const c = { id, d, lv: lvl, t: 0, id2: 0, out: '' };
     if (id === 'evolve') { c.forms = pickForms(you, lvl, rival, 9); rival = c.forms[0]; }
+    if (id === 'tri') { const o = rivalPool(you, lvl).filter(p => p.id !== rival); let p2 = lvl === 2 ? pickLegend(2, you) : o[Math.floor(Math.random() * o.length)]; for (let k = 0; k < 8 && p2.id === rival; k++) p2 = lvl === 2 ? pickLegend(2, you) : o[Math.floor(Math.random() * o.length)]; if (p2.id === rival) p2 = o.find(p => p.id !== rival) || p2; c.id2 = p2.id; c.set2 = await loadSet(dexById(c.id2)); }
     if (id === 'dual') { const o = rivalPool(you, lvl).filter(p => p.id !== rival); c.id2 = o[Math.floor(Math.random() * o.length)].id; c.set2 = await loadSet(dexById(c.id2)); }
     selRival = rival; themeIdx = Math.floor(Math.random() * THEMES.length); setTheme(THEMES[themeIdx]); audio(); CHL.run = c; await startMatch({ chal: true });
   }
@@ -285,8 +340,9 @@ Object.assign(CHL, (() => {
     timeUp() { const c = CHL.run; if (c.d.timeUp) c.d.timeUp(c); else CHL.finish(P.hp / P.maxhp >= E.hp / E.maxhp, 'TIME UP'); },
     partKo(def) { const c = CHL.run; if (c && c.d.partKo) return c.d.partKo(c, def); return !!(c && c.id === 'dual' && CHL.E2 && ((def === E && !CHL.E2.dead) || (def === CHL.E2 && !E.dead))); },
     tgt() { const c = CHL.run; if (c && c.d.tgt) return c.d.tgt(c); if (!c || c.id !== 'dual' || !CHL.E2) return E; const a = E.dead ? null : E, b = CHL.E2.dead ? null : CHL.E2; if (a && b) return Math.abs(a.x - P.x) <= Math.abs(b.x - P.x) ? a : b; return a || b || E; },
+    ffaMid() { const a = [P, E, CHL.E2].filter(f => f && !f.dead); return a.length ? a.reduce((s, f) => s + f.x, 0) / a.length : P.x; },
     camE() { return CHL.run && (CHL.run.id === 'dual' || CHL.run.d.tgt) ? CHL.tgt() : E; },
-    updE2(dt) { for (const f of [CHL.E2, CHL.E3]) { if (!f) continue; if (f.dead || f.hp <= 0) { upd(f, P, {}, dt); continue; } const inp = aiInput(f, P, dt); CHL.aiAdj(f, inp, dt); aiBeamAnswer(f, P); upd(f, P, inp, dt); } },
+    updE2(dt) { for (const f of [CHL.E2, CHL.E3]) { if (!f) continue; const o = other(f); if (f.dead || f.hp <= 0) { upd(f, o, {}, dt); continue; } const inp = aiInput(f, o, dt); CHL.aiAdj(f, inp, dt); aiBeamAnswer(f, o); upd(f, o, inp, dt); } },
     sepE2() { const xs = [E, CHL.E2, CHL.E3].filter(Boolean); for (let i = 1; i < xs.length; i++) separate(P, xs[i]); for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) { const a = xs[i], b = xs[j]; separate(a, b); if (!a.dead && !b.dead && Math.abs(a.x - b.x) < 170) { const s = sgn(b.x - a.x) || 1; a.x = clamp(a.x - s * 4, WALL_L, WALL_R); b.x = clamp(b.x + s * 4, WALL_L, WALL_R); } } },
     drawBack(g) { const c = CHL.run; if (c.d.back) c.d.back(c, g); }, drawFront(g) { const c = CHL.run; if (c.d.front) c.d.front(c, g); }, drawScreen(g) { const c = CHL.run; if (c.d.screen) c.d.screen(c, g); },
     result, again() { const id = CHL.run.id; restore(); newOpp(); start(id); }, exit() { restore(); showScreen('chPane'); refresh(); }

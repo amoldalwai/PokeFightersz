@@ -339,11 +339,8 @@ const VAR = (() => {
     if (VAR.fxDraw) VAR.fxDraw(g);
     if (!live()) return;
     for (const f of [P, E]) {
-      if (f.dead) continue; const v = vr(f), n = Math.min(4, distinct(f)), x0 = f.x - 21, y = top(f) - 6;
+      if (f.dead) continue; const v = vr(f);
       g.save(); g.globalAlpha = .9;
-      for (let i = 0; i < 4; i++) { g.fillStyle = i < n ? (v.bonusT > 0 ? '#ffe27a' : '#7dffb0') : 'rgba(0,0,0,.45)'; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.2; g.beginPath(); g.arc(x0 + i * 14, y, 4.2, 0, 6.283); g.fill(); g.stroke(); }
-      if (v.rep >= 3 && now - v.lastAt < 6) { g.fillStyle = '#ff8a6a'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('STALE x' + v.rep, f.x, y - 9); }
-      if (!v.cmbUsed && v.cmb > 6) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(f.x - 22, y + 8, 44, 4); g.fillStyle = '#ffb347'; g.fillRect(f.x - 22, y + 8, 44 * clamp(v.cmb / 100, 0, 1), 4); }
       if (v.aura > 0) { g.globalCompositeOperation = 'lighter'; g.strokeStyle = '#ffd34d'; g.lineWidth = 3; g.beginPath(); g.ellipse(f.x, center(f).y, f.w * .5 + 8 + Math.sin(now * 10) * 3, f.h * .55, 0, 0, 6.283); g.stroke(); }
       if (v.magT > 0) { const k = (now * 1.6) % 1; g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(180,140,255,${.7 * (1 - k)})`; g.lineWidth = 3; g.beginPath(); g.arc(f.x, center(f).y, 30 + k * 90, 0, 6.283); g.stroke(); }
       if (v.bootT > 0) { g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(63,224,176,.55)'; g.lineWidth = 3; for (let i = 0; i < 3; i++) { const yy = center(f).y + (i - 1) * 18, len = 24 + ((now * 90 + i * 17) % 30), bx = f.x - f.face * (f.w * .5 + 4); g.beginPath(); g.moveTo(bx, yy); g.lineTo(bx - f.face * len, yy); g.stroke(); } }

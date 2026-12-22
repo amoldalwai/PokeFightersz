@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Poké Fighters Z</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Courier New",ui-monospace,monospace}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
@@ -11,7 +11,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 .sv{width:1em;height:1em;fill:currentColor;vertical-align:-.14em;margin-right:.3em}
 .btn .sv,.mi .sv,.mp .ic .sv,#legend .sv,.arr .sv{margin:0}
 .btn b{display:flex;color:#fff}.mi,.mp .ic{color:#fff}
-#world canvas{position:absolute;left:0;top:0;pointer-events:none}
+#world canvas,#bg{position:absolute;left:0;top:0;pointer-events:none}
 #tint{position:absolute;inset:0;pointer-events:none}
 #fxb{z-index:0}#fxf{z-index:20}
 .fighter{z-index:5}
@@ -563,6 +563,12 @@ body.mob #practiceUI{display:none}
 #labNote{flex:none;font-size:11px;color:#8fa0d0;margin:2px 0 8px}
 body.lab .side.r,body.lab #dummyBtn{display:none}
 body.wvOn #hud .side.r{display:none}
+body.triOn #hud .side{display:none}
+#pad{position:fixed;inset:0;z-index:0;pointer-events:none;background:repeating-conic-gradient(from 0deg at 50% 34%,rgba(255,255,255,.044) 0 6deg,transparent 6deg 12deg),radial-gradient(110% 90% at 50% -10%,#2a3f9a 0,#0d1330 55%,#070a18 100%) center top/var(--pw,100%) 100% repeat-x,#0a1030}
+#bgPad{position:absolute;left:0;top:0;width:100%;height:100%;filter:blur(5px)}
+#fullfx{position:fixed;inset:0;z-index:60;pointer-events:none}#fullfx>div{position:absolute;inset:0}#washF{mix-blend-mode:screen}
+body.noHud #fullfx{display:none}
+#cinFx,#cineCv,#vsPc{left:50%!important;right:auto!important;margin-left:-480px}
 .eye{position:absolute;right:10px;top:42px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);color:#cfe0ff;cursor:pointer;z-index:2}
 .eye svg{width:16px;height:16px}
 .mp .tx{padding-right:30px}
@@ -799,7 +805,15 @@ img.logo{display:block;flex:none;width:min(400px,84%);height:auto;background:non
 .osl .vo{width:48px}
 .opick{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;border-radius:99px;font:700 14px var(--uif);padding:10px 16px;cursor:pointer;flex:none}
 .oest{margin:0;padding:10px 16px;font:600 13px var(--uif);color:#ffe9a8;background:rgba(255,211,77,.1);border-top:1px solid rgba(255,211,77,.25)}
-.oitem.dim{opacity:.45;pointer-events:none}
+.oitem.dim,#mmList.dim{opacity:.45;pointer-events:none}
+.opick:disabled{opacity:.5;cursor:default}
+#mmList{max-height:190px;overflow-y:auto;border-top:1px solid rgba(255,255,255,.07)}
+.mmrow{display:flex;align-items:center;gap:10px;padding:6px 16px;border-top:1px solid rgba(255,255,255,.05)}
+.mmrow:first-child{border-top:0}
+.mmrow .t{flex:1;min-width:0}
+.mmrow .t b{display:block;font:700 14px var(--uif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mmrow .t small{display:block;font:500 11px var(--uif);color:#aab7d8}
+.mmb{width:40px;height:36px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;border-radius:10px;font:700 14px var(--uif);cursor:pointer;flex:none}
 .pcard{width:420px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:24px;background:rgba(10,16,40,.84);border:1px solid rgba(255,255,255,.14)}
 .pcard .go{height:62px;padding:0;font-size:24px}
 .prow{display:flex;gap:12px}
@@ -1118,15 +1132,13 @@ body.lab #touch .btn.ab{display:none}
 .abn span{flex:1;overflow:hidden;text-overflow:ellipsis}.abn em{font-style:normal;font-weight:900;color:var(--c2);min-width:28px;text-align:right}.abn.warn em{color:#ff6a5a}
 </style><link rel="stylesheet" href="net.css">
 </head><body>
-<div id="wrap"><div id="stage">
-  <div id="wbase"><div id="world">
-    <canvas id="bg" width="960" height="480"></canvas>
+<div id="wrap"><div id="pad"></div><div id="fullfx"><div id="vig"></div><div id="washF"></div><div id="flashF"></div></div><div id="stage">
+  <canvas id="bgPad" width="480" height="240"></canvas><div id="wbase"><canvas id="bg" width="960" height="480"></canvas><div id="world">
     <canvas id="fxb" width="960" height="480"></canvas>
     <img id="imgA" class="fighter" alt=""><img id="imgB" class="fighter" alt=""><canvas id="cvA" class="fighter px" width="8" height="8" style="display:none"></canvas><canvas id="cvB" class="fighter px" width="8" height="8" style="display:none"></canvas><img id="imgC" class="fighter" alt="" style="display:none"><canvas id="cvC" class="fighter px" width="8" height="8" style="display:none"></canvas><img id="imgD" class="fighter" alt="" style="display:none"><canvas id="cvD" class="fighter px" width="8" height="8" style="display:none"></canvas>
     <canvas id="fxf" width="960" height="480"></canvas>
   </div></div>
   <div id="tint"></div>
-  <div id="vig"></div>
   <div id="hud">
     <div class="side l"><div class="face"><img id="faceA" alt=""></div><button class="recBtn" id="recA" aria-label="Record"></button><div class="info"><div class="r1"><span class="pname" id="nameA"></span><span class="num" id="hpAn"></span></div><div class="hp"><div class="back"></div><div class="fill trail" id="hpAt"></div><div class="fill" id="hpA"></div></div><div class="r3"><span class="lbl">STAMINA</span><div class="sta"><i id="staA"></i></div><span class="spct" id="spA">0%</span></div><div class="r4"><span class="lbl">KI</span><div class="kibar"><i id="kibA"></i></div><span class="ki" id="kiA">0%</span><span class="lv" id="lvA"><i></i><i></i><i></i><i></i></span></div><div class="stat" id="stA"></div><div class="shk"><i id="shkA"></i></div></div></div>
     <div class="side r"><div class="face"><img id="faceB" alt=""></div><button class="recBtn" id="recB" aria-label="Record"></button><div class="info"><div class="r1"><span class="pname" id="nameB"></span><span class="num" id="hpBn"></span></div><div class="hp"><div class="back"></div><div class="fill trail" id="hpBt"></div><div class="fill" id="hpB"></div></div><div class="r3"><span class="lbl">STAMINA</span><div class="sta"><i id="staB"></i></div><span class="spct" id="spB">0%</span></div><div class="r4"><span class="lbl">KI</span><div class="kibar"><i id="kibB"></i></div><span class="ki" id="kiB">0%</span><span class="lv" id="lvB"><i></i><i></i><i></i><i></i></span></div><div class="stat" id="stB"></div><div class="shk"><i id="shkB"></i></div></div></div>
@@ -1381,6 +1393,10 @@ body.lab #touch .btn.ab{display:none}
             <div class="oitem" id="rMus"><div class="t"><b>Music</b></div><button class="sw" id="optMusic" aria-label="Music"></button></div>
             <div class="oitem" id="rTrack"><div class="t"><b>Music track</b><small>Tap to change</small></div><button class="opick" id="optTrack"></button></div>
             <div class="oitem" id="rVm"><div class="t"><b>Music volume</b></div><div class="osl"><input type="range" class="vr" id="vMus" min="0" max="100"><span class="vo" id="oMus"></span></div></div>
+            <div class="oitem" id="rMyS"><div class="t"><b>My songs</b><small id="mmSub"></small></div><button class="opick" id="mmAdd">Add songs</button><input type="file" id="mmFile" accept="audio/*,.mp3" multiple hidden></div>
+            <div id="mmList"></div>
+            <div class="oitem" id="rMyM"><div class="t"><b>Menu music</b><small>Built-in, or your songs</small></div><button class="opick" id="mmMenu"></button></div>
+            <div class="oitem" id="rMyB"><div class="t"><b>Battle music</b><small>Built-in, or your songs</small></div><button class="opick" id="mmBattle"></button></div>
             <div class="oitem" id="rVf"><div class="t"><b>Effects volume</b></div><div class="osl"><input type="range" class="vr" id="vFx" min="0" max="100"><span class="vo" id="oFx"></span></div></div>
           </div>
         </section>
@@ -1389,6 +1405,14 @@ body.lab #touch .btn.ab{display:none}
             <div class="oitem"><div class="t"><b>Match length</b><small>Rounds needed to win</small></div><div class="seg"><button class="rndchip" data-r="1">Single</button><button class="rndchip" data-r="3">Best of 3</button></div></div>
             <div class="oitem"><div class="t"><b>Ability length</b><small>How long an ability burst lasts. One use per round. Online matches use the host's choice.</small></div><div class="seg"><button class="abdchip" data-s="35">35 s</button><button class="abdchip" data-s="60">60 s</button><button class="abdchip" data-s="80">80 s</button></div></div>
             <div class="oitem"><div class="t"><b>Camera zoom</b><small>Auto zooms in on small Pok&eacute;mon such as Mankey (up to x1.6) and leaves big ones alone.</small></div><div class="seg"><button class="zmchip" data-z="wide">Wide</button><button class="zmchip" data-z="normal">Normal</button><button class="zmchip" data-z="close">Close</button><button class="zmchip" data-z="auto">Auto</button></div></div>
+            <div class="oitem"><div class="t"><b>Cast cut-ins</b><small>Anime-style cut-ins on big casts and clashes. Rare is about 1 in 3 big casts, Often is every special. They freeze the fight for about 2 s. Offline only.</small></div><div class="seg" data-ci="freq"><button data-v="off">Off</button><button data-v="rare">Rare</button><button data-v="normal">Normal</button><button data-v="often">Often</button></div></div>
+            <div class="oitem"><div class="t"><b>Cut-in style</b><small>Random mixes them all. Clash and Beam Struggle always play at their own moment.</small></div><div class="seg ciwrap" data-ci="style"><button data-v="random">Random</button><button data-v="space">Warp Space</button><button data-v="ride">Warp Ride</button><button data-v="panels">Panels</button><button data-v="clones">Clones</button><button data-v="card">Card</button><button data-v="scan">Scan</button><button data-v="eyes">Eyes</button></div></div>
+            <div class="oitem"><div class="t"><b>Cut-in framing</b><small>Black cinema bars, with a Pok&eacute; Ball iris or a swoosh wipe in. Random picks one each time.</small></div><div class="seg ciwrap" data-ci="frame"><button data-v="random">Random</button><button data-v="off">Off</button><button data-v="bars">Bars</button><button data-v="iris">Iris</button><button data-v="swoosh">Swoosh</button></div></div>
+            <div class="oitem"><div class="t"><b>Danger cut-in</b><small>When a beam is fired, the target's face flashes in a red strip. Rare is about half of the beams.</small></div><div class="seg" data-ci="danger"><button data-v="off">Off</button><button data-v="rare">Rare</button><button data-v="normal">Normal</button></div></div>
+            <div class="oitem"><div class="t"><b>Cast push-in</b><small>A quick camera push toward the caster on every special.</small></div><div class="seg" data-ci="push"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+            <div class="oitem"><div class="t"><b>Heavy hit punch</b><small>Big hits freeze on a white impact frame with speed lines (critical hits always do).</small></div><div class="seg" data-ci="hit"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+            <div class="oitem"><div class="t"><b>K.O. zoom</b><small>The camera pushes in on the loser at the final blow.</small></div><div class="seg" data-ci="ko"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+            <div class="oitem"><div class="t"><b>Reduce flashes</b><small>Softer screen flashes and no white impact frames.</small></div><div class="seg" data-ci="rf"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
             <div class="oitem"><div class="t"><b>Balanced stats</b><small>Narrows the gap between weak and strong Pokémon (offline only)</small></div><div class="seg"><button class="balchip" data-b="0">Off</button><button class="balchip" data-b="1">On</button></div></div>
             <div class="oitem"><div class="t"><b>Unlock all Pok&eacute;mon</b><small>Single player only. Online battles always have every Pok&eacute;mon. Turn it off to bring your real progress back.</small></div><button class="sw" id="optUA" aria-label="Unlock all Pokemon"></button></div>
             <div class="oitem"><div class="t"><b>Fight speed</b><small>Preset for damage and refill speed</small></div><div class="seg"><button class="gpre" data-p="1,1,1">Classic</button><button class="gpre" data-p="1.5,1.5,1.5">Quick</button><button class="gpre" data-p="2,2,2">Blitz</button><button class="gpre" data-p="custom">Custom</button></div></div>
@@ -1477,6 +1501,8 @@ body.lab #touch .btn.ab{display:none}
 <script src="evarena.js"></script>
 <script src="challenges.js"></script>
 <script src="waves.js"></script>
+<script src="cutins.js"></script>
+<script src="mymusic.js"></script>
 <script src="data/worldroster.js"></script>
 <script src="data/pmd8.js"></script>
 <script src="world.js"></script>

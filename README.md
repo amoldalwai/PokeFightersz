@@ -227,6 +227,7 @@ On phones the same actions are on-screen buttons. The in-game **How to Play** sc
 | `unlock.js` | Research tree, points, mastery ranks, evolution trials and the progress backup |
 | `record.js` | The per-Pokémon record screen and its saved statistics |
 | `rankup.js` | The full-screen rank-up and new-fighter celebration |
+| `mymusic.js` | Settings, Audio, My songs: audio files the player imports (copied into the app's own storage), played in menus and/or battles, shuffled or one chosen song |
 | `detmath.js` | Deterministic math so both phones compute identical fights |
 | `data/` | Generated data: `pokedex.js` (stats, types, learnsets, moves), `typechart.js`, `abilities.js`, plus move effect tables (specfx.js holds the type specials) |
 | `assets/` | Sprites, icons, arena backgrounds, music and sound effects |
