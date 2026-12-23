@@ -783,7 +783,7 @@ function makeFighter(p, side, isAI, hpMul, set) {
     if (cw > 340) { s *= 340 / cw; cw = 340; } for (let i = 1; i < seq.length; i += 2) nat += seq[i];
     ax[k] = { img, W, H, cols: r[2], restU: r[3], cx, s, cw, ch: (r[7] + 1) * s, seq, nat }; boxes['a_' + k] = { w: cw, h: (r[7] + 1) * s };
   }
-  const hover = (p.types.includes('flying') && !(flyGround && !NETG.on)) || p.types.includes('ghost') || FLOATERS.has(p.name), ab0 = abilityFor(kit.types, p.id), abOff = { name: ab0.name };
+  const hover = !(flyGround && !NETG.on) && (p.types.includes('flying') || p.types.includes('ghost') || FLOATERS.has(p.name)), ab0 = abilityFor(kit.types, p.id), abOff = { name: ab0.name };
   const cm = {}, pfit = boxes.bcut && typeof POSEFIT !== 'undefined' && POSEFIT[p.id]; // 3D: the 2D poses that fit this Pokemon get the same fade
   if (pfit) for (const k of ['hg', 'atk', 'hurt']) if (pfit[k] && boxes[k]) cm[k] = FADE2D;
   if (boxes.bcut) for (const k of xkeys) cm[k] = FADE2D;
@@ -799,6 +799,7 @@ function makeFighter(p, side, isAI, hpMul, set) {
   };
 }
 async function startMatch(opts) {
+  typeof CI !== 'undefined' && CI.fresh();
   if (!(opts && opts.trial)) trialRestore(); if (!(opts && opts.chal)) CHL.restore(); $('restartBtn').style.display = trialRun || CHL.run ? 'none' : ''; tourOn = !!(opts && opts.tour); demo = demoUrl || !!(opts && opts.watch); document.body.classList.toggle('watch', demo && !demoUrl);
   if (tourOn && tour && !tour.over && tour.scout && tour.scout.r === tour.round) aiPick[tour.scout.id] = tour.scout.ix; // the opponent uses exactly the moves that were scouted on the bracket screen
   VAR.S.fixedStyle = tourOn && tour && !tour.over && tour.scout && tour.scout.r === tour.round ? tour.scout.st : aceChallenge ? CUP_STYLE[aceChallenge] : null; VAR.S.lockStyle = !!(tourOn && tour && tour.round === 3 || aceChallenge); // scouted and leader styles are fixed
@@ -3351,7 +3352,7 @@ function step(rdt) { // one slice of game time; online it runs at a fixed rate o
     if (introT < 0) { /* versus splash */ } else if (VAR.cinOn()) { /* map intro */ } else if (introT < .9) { const tx = rounds.n > 1 ? 'ROUND ' + rounds.n : 'READY?'; if ($('msg').textContent !== tx) sfx('tick'); showMsg(tx, 0); } else if (introT < 1.9) { if (!$('msg').textContent.startsWith('FIGHT')) { showMsg('FIGHT!', 0); sfx('go'); } } else { $('msg').classList.remove('on'); state = 'fight'; P.sta = E.sta = 20; fightStart(); }
     updateFighter(P, E, {}, dt); updateFighter(E, P, {}, dt); if (CHL.E2) updateFighter(CHL.E2, P, {}, dt); separate(P, E);
   } else if (state === 'fight' || state === 'ko') {
-    tauntTick(); if (typeof CI !== 'undefined') CI.tick();
+    tauntTick();
     if (freeze > 0) freeze -= dt;
     else {
       if (state === 'fight') {

@@ -3,11 +3,10 @@
 const CI = (() => {
   'use strict';
   const AS = 'assets/', clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k), easeOut = k => 1 - (1 - k) * (1 - k), ph = (t, a, b) => clamp((t - a) / (b - a)), back = k => { const c = 2.70158; return 1 + c * Math.pow(k - 1, 3) + 1.70158 * Math.pow(k - 1, 2); }, pick = a => a[Math.floor(Math.random() * a.length)], hz = (i, f) => Math.abs(Math.sin(i * 127.1 + f * 311.7) * 43758.5453) % 1;
-  const DEF = { freq: 'rare', style: 'random', frame: 'random', danger: 'rare', push: 'on', hit: 'on', ko: 'on', rf: 'off' };
-  const OK = { freq: ['off', 'rare', 'normal', 'often'], style: ['random', 'space', 'ride', 'panels', 'clones', 'card', 'scan', 'eyes'], frame: ['random', 'off', 'bars', 'iris', 'swoosh'], danger: ['off', 'rare', 'normal'], push: ['on', 'off'], hit: ['on', 'off'], ko: ['on', 'off'], rf: ['off', 'on'] };
+  const DEF = { freq: 'on', style: 'random', frame: 'random', push: 'on', hit: 'on', ko: 'on', rf: 'off' };
+  const OK = { freq: ['on', 'off'], style: ['random', 'space', 'ride', 'panels', 'clones', 'card', 'scan', 'eyes'], frame: ['random', 'off', 'bars', 'iris', 'swoosh'], push: ['on', 'off'], hit: ['on', 'off'], ko: ['on', 'off'], rf: ['off', 'on'] };
   const O = { ...DEF };
   try { const s = JSON.parse(localStorage.getItem('pf_ci') || '{}'); for (const k in DEF) if (OK[k].includes(s[k])) O[k] = s[k]; } catch (e) { }
-  const FREQ = { rare: { p: .34, gap: 20 }, normal: { p: 1, gap: 10 }, often: { p: 1, gap: 6 } }, DNG = { rare: { p: .5, gap: 14 }, normal: { p: 1, gap: 8 } };
   const EMO = { normal: '\u2B50', fire: '\uD83D\uDD25', water: '\uD83D\uDCA7', electric: '\u26A1', grass: '\uD83C\uDF43', ice: '\u2744', fighting: '\uD83D\uDC4A', poison: '\u2620', ground: '\uD83C\uDFDC', flying: '\uD83D\uDD4A', psychic: '\uD83D\uDD2E', bug: '\uD83D\uDC1B', rock: '\u26F0', ghost: '\uD83D\uDC7B', dragon: '\uD83D\uDC09', dark: '\uD83C\uDF11', steel: '\uD83D\uDEE1', fairy: '\u2728' };
   const SRC = (key, n) => ({ front: AS + 'front/' + n + '.gif', hg: AS + 'pose/hg/' + n + '.png', hgb: AS + 'pose/hgb/' + n + '.png', p3: AS + 'pose/p3/' + n + '.png', p4: AS + 'pose/p4/' + n + '.png', ani: AS + 'ani/' + n + '.gif', back: AS + 'pose/back/' + n + '.gif' }[key]);
   const CSS = `
@@ -57,7 +56,7 @@ const CI = (() => {
 #ciR .ciwarn{position:absolute;left:0;top:0;font:900 100px/1 var(--uif,system-ui);font-style:italic;color:#ff3b3b;-webkit-text-stroke:3px #fff;paint-order:stroke fill;text-shadow:0 0 14px #ff3b3b;z-index:41}
 #ciR .cisweat{position:absolute;left:0;top:0;width:30px;height:44px;background:linear-gradient(#e8fbff,#5ad0ff);border-radius:50% 50% 50% 50%/65% 65% 35% 35%;border:2px solid #0a4a7a;z-index:41}
 .seg.ciwrap{flex-wrap:wrap;justify-content:flex-end;max-width:430px;border-radius:20px}`;
-  let A = null, B = null, root, C, D, cv, g, ov, FL, BT, BB, IR, RG, SW, pend = null, lastAt = -99, lastId = '', dAt = -99, pushT = 0, pushX = 0;
+  let A = null, B = null, root, C, D, cv, g, ov, FL, BT, BB, IR, RG, SW, lastId = '', pushT = 0, pushX = 0;
   const S = { id: null, r: 0, a: 0, e: null, wp: 0, speed: 1, sh: 0, flash: 0, t: 0 };
   const fi = (f, sp, cost) => { const ty = f.kit.types[0] || 'normal', cl = colsOf(ty); return { k: f.p.name, n: f.p.name.toUpperCase(), ty, types: f.kit.types, c: [cl[1], cl[0]], sp: (sp || '').toUpperCase(), icon: EMO[ty] || '\u2B50', cost: cost || 0, hp: Math.round(f.hp) }; };
   const stars = Array.from({ length: 230 }, (_, i) => ({ a: hz(i, 1) * 6.283, r: hz(i, 2), sp: .5 + hz(i, 3) * 1.6, l: .04 + hz(i, 4) * .14, c: hz(i, 5) < .2 }));
@@ -229,45 +228,21 @@ const CI = (() => {
     cine = { ci: true, id, f, ty: A.ty, cols: colsOf(A.ty), t: 0, dur: q.tgt, grand: null, o: 1, fr }; draw(cine); return true;
   }
   const idle = () => typeof NETG !== 'undefined' && !NETG.on && !lab && !cine;
-  let plan = null; // a cut-in waiting for the moment its move is released
-  const LEAD = .14; // the cut-in starts this much before the release, so its first frames land as the move fires
-  const contact = a => (typeof CONTACT_SP !== 'undefined' && CONTACT_SP.has(a.key)) || (typeof TM !== 'undefined' && TM[a.key] && TM[a.key].rush); // dashes, combos and leaps are close-range: no cut-in
-  const relOf = (kind, a) => { if (kind === 'beam') return .85; const c = typeof TM !== 'undefined' && TM[a.key], h = c && c.h && c.h[0] ? c.h[0][0] : .6; return clamp(h / ((c && c.ts) || 1.35) - .05, .25, 1); }; // seconds into the cast: just before the beam fires, or before the first hit of a special
-  const pairOf = (kind, o) => { const oa = o.act; if (kind === 'beam' && ((oa && oa.name === 'beam') || beams.some(b => b.owner === o))) return 'struggle'; if (oa && (oa.name === 'beam' || oa.name === 'sp')) return 'clash'; return null; };
-  function counter(f, o, pair) { // why this cast is about to be countered, or null
-    if (f.dead || o.dead) return 'gone';
-    if (f.hitT > 0 || f.sleepT > 0 || f.freezeT > 0) return 'hit'; // the caster has been hit
-    if (o.guarding || o.shieldT > 0 || o.counterT > 0) return 'guard'; // it would be blocked
-    if (pair) return null; // Clash and Beam Struggle need the foe's own cast
-    if (projectiles.some(p => p.owner === o && p.life > 0) || beams.some(b => b.owner === o)) return 'shot'; // a shot or beam is already on its way
-    if (o.act || o.charging) return 'busy'; // the foe is attacking, casting or charging
-    return null;
-  }
-  function cast(f, o, kind, name, cost, a) { // a cast has started: false = the game's own attacker cut-in may play; 'plan' = a cut-in will play at the release; 'none' = nothing
+  const seen = new Set(); // the moves that already had their cut-in in this match: a move gets it the first time it is used, so nothing is worked out after that
+  function fresh() { seen.clear(); }
+  function cast(f, o, kind, name, cost, a) { // a cast has started: false = the game's own attacker cut-in may play; 'plan' = the cut-in plays right now, before the move's animation; 'none' = nothing
     if (O.freq === 'off') return false;
-    if (!idle() || state !== 'fight' || f.noCine || !o || o.hazard || o.dead || !a || plan) return 'none';
-    const fq = FREQ[O.freq], big = kind === 'beam' || cost >= 16;
-    const cut = (big || O.freq === 'often') && !(kind === 'sp' && contact(a)) && now - lastAt >= fq.gap && Math.random() < fq.p;
-    const dn = kind === 'beam' && O.danger !== 'off' && now - dAt >= DNG[O.danger].gap && Math.random() < DNG[O.danger].p;
-    if (!cut && !dn) return 'none';
-    if (!pairOf(kind, o) && counter(f, o, false)) return 'none'; // a counter is already on its way
-    plan = { f, o, a, kind, name, cost, cut, dn, rel: relOf(kind, a) }; return 'plan';
+    if (!idle() || state !== 'fight' || f.noCine || !o || o.hazard || o.dead || !a) return 'none';
+    const key = f.side + ':' + (kind === 'beam' ? 'beam' : a.key); if (seen.has(key)) return 'none'; seen.add(key);
+    let pool = O.style === 'random' ? ['space', 'ride', 'panels', 'clones', 'card', 'eyes'].concat(kind === 'beam' ? ['scan'] : []) : [O.style]; if (O.style === 'scan' && kind !== 'beam') pool = ['space', 'eyes'];
+    const id = pick(pool.filter(x => x !== lastId).length ? pool.filter(x => x !== lastId) : pool);
+    if (!begin(id, f, o, name, cost)) return 'none'; lastId = id; return 'plan';
   }
-  function tick() { // every fight frame: play the planned cut-in when the move is released, unless it is about to be countered
-    const p = plan; if (!p) return;
-    if (state !== 'fight' || cine || p.f.act !== p.a || p.f.dead || p.o.dead || p.f.hitT > 0) { plan = null; return; } // the cast was interrupted or ended
-    if (p.a.t < p.rel - LEAD) return;
-    plan = null; const pair = pairOf(p.kind, p.o); if (counter(p.f, p.o, !!pair)) return;
-    let id;
-    if (pair) { id = pair; p.dn = false; }
-    else { let pool = O.style === 'random' ? ['space', 'ride', 'panels', 'clones', 'card', 'eyes'].concat(p.kind === 'beam' ? ['scan'] : []) : [O.style]; if (O.style === 'scan' && p.kind !== 'beam') pool = ['space', 'eyes']; id = pick(pool.filter(x => x !== lastId).length ? pool.filter(x => x !== lastId) : pool); }
-    if (p.cut) { if (!begin(id, p.f, p.o, p.name, p.cost)) return; lastAt = now; lastId = id; if (p.dn) { dAt = now; pend = { f: p.f, o: p.o, name: p.name }; } }
-    else if (p.dn) { dAt = now; begin('danger', p.f, p.o, p.name, 0, true); }
-  }
-  function end() { hideUi(); if (pend) { const p = pend; pend = null; if (state === 'fight' && !p.f.dead && !p.o.dead) begin('danger', p.f, p.o, p.name, 0, true); } }
+  function end() { hideUi(); }
   function push(f) { if (O.push !== 'on' || typeof NETG === 'undefined' || NETG.on || lab || !f) return; pushT = .9; pushX = f.x; }
   function pushStep(dt) { if (pushT <= 0) return 0; pushT = Math.max(0, pushT - dt); const age = .9 - pushT; return ease(clamp(age / .25)) * (1 - ease(clamp((age - .28) / .62))); }
-  function pre(f) { if ((O.freq === 'off' && O.danger === 'off') || !f || !f.p) return; for (const k of ['front', 'hg', 'hgb', 'p3', 'p4', 'back']) { const im = new Image(); im.src = SRC(k, f.p.name); } }
+  const warm = {}; // the sprites are kept and decoded ahead of time, so the first cut-in does not wait for them
+  function pre(f) { if (O.freq === 'off' || !f || !f.p) return; warm[f.p.name] = ['front', 'hg', 'hgb', 'p3', 'p4', 'back'].map(k => { const im = new Image(); im.src = SRC(k, f.p.name); if (im.decode) im.decode().catch(() => { }); return im; }); }
   function mark() { document.querySelectorAll('[data-ci]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === O[seg.dataset.ci]))); }
   function set(k, v) { if (!OK[k] || !OK[k].includes(v)) return; O[k] = v; try { localStorage.setItem('pf_ci', JSON.stringify(O)); } catch (e) { } mark(); }
   function reset() { Object.assign(O, DEF); try { localStorage.removeItem('pf_ci'); } catch (e) { } mark(); }
@@ -280,5 +255,5 @@ const CI = (() => {
     document.querySelectorAll('[data-ci]').forEach(seg => seg.querySelectorAll('button').forEach(b => { b.onclick = () => set(seg.dataset.ci, b.dataset.v); })); mark();
   }
   init();
-  return { cast, tick, ko: () => false, end, draw, hide: () => { hideUi(); plan = null; pend = null; }, push, pushStep, pre, reset, rf, force: (id, f, o, name, cost) => begin(id, f, o, name, cost, id === 'danger'), get pushX() { return pushX; }, hit: (d0, def) => O.hit === 'on' && O.rf !== 'on' && d0 >= def.maxhp * .035, koOn: () => O.ko === 'on', O };
+  return { cast, fresh, ko: () => false, end, draw, hide: hideUi, push, pushStep, pre, reset, rf, force: (id, f, o, name, cost) => begin(id, f, o, name, cost, id === 'danger'), get pushX() { return pushX; }, hit: (d0, def) => O.hit === 'on' && O.rf !== 'on' && d0 >= def.maxhp * .035, koOn: () => O.ko === 'on', O };
 })();
