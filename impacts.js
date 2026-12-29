@@ -9,6 +9,7 @@ const IMPACT = (() => {
   const TONES = { earth: [[38, 22, 10], [182, 132, 84]], soil: [[24, 13, 7], [134, 94, 62]] }, LIFE_DEF = 7, LIFE_MAX = 40;
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
   let size = SIZES[get('pf_impsize')] ? get('pf_impsize') : 'small', tone = ['earth', 'auto', 'soil'].includes(get('pf_imptone')) ? get('pf_imptone') : 'earth';
+  let on = get('pf_impon') !== '0';
   let stay = get('pf_impstay') === '1';
   let life = +get('pf_imptime') >= 3 && +get('pf_imptime') <= LIFE_MAX ? +get('pf_imptime') : LIFE_DEF;
   // marks that last longer are allowed to pile up higher, up to what Stay allows
@@ -22,7 +23,8 @@ const IMPACT = (() => {
     x.onload = () => { if (!x.response) return; const im = new Image(); im.onload = () => done(im); im.src = URL.createObjectURL(x.response); };
     x.send();
   }
-  loadImg('assets/fx/impacts.png', im => sheet = im); loadImg('assets/fx/pebble.png', im => pebble = im);
+  const loadArt = () => { if (sheet) return; loadImg('assets/fx/impacts.png', im => sheet = im); loadImg('assets/fx/pebble.png', im => pebble = im); };
+  if (on) loadArt(); // not even decoded while impacts are off
 
   function recolour(img, [lo, hi]) {
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
@@ -74,7 +76,7 @@ const IMPACT = (() => {
   const share = () => typeof lowQ !== 'undefined' && lowQ ? .5 : 1;
   // loose stones without a mark in the floor
   function debris(x, { ly = 0, dir = 0, n = 3, big = 0 } = {}) {
-    if (!cracks || !isFinite(x)) return;
+    if (!on || !cracks || !isFinite(x)) return;
     cracks.push({ kind: 'debris', x, t: 0, dur: 1.4, w: 200, wall: 0, peb: pebbles(x, GROUND - 6 + ly, Math.ceil(n * share()), Math.round(big * share()), 30, 0, dir) });
   }
   // something rolling along the floor (o keeps the pace): a few stones fly up behind it
@@ -85,7 +87,7 @@ const IMPACT = (() => {
 
   // kind: hole | pit | slab | crack | wall. opts: delay (s), k (size), ly (lane offset), out (which side of the arena a wall is), y (wall hit height)
   function add(kind, x, opts = {}) {
-    if (!cracks || !isFinite(x)) return;
+    if (!on || !cracks || !isFinite(x)) return;
     const marks = cracks.filter(o => !o.wall && o.kind !== 'debris');
     if (kind === 'pit' && marks.some(o => Math.abs(o.x - x) < 40 && o.t > .35 && o.t < 2)) return debris(x, { ly: opts.ly, n: 9, big: 2 });
     const c = { kind, x, t: -(opts.delay || 0), dur: stay ? Infinity : life, ly: opts.ly || 0, wall: kind === 'wall' ? opts.out || 1 : 0, y: opts.y, n: pick(KINDS[kind]), flip: rand() < .5 };
@@ -171,6 +173,7 @@ const IMPACT = (() => {
   }
 
   function sync() {
+    document.querySelectorAll('.impon').forEach(b => b.classList.toggle('sel', b.dataset.v === (on ? '1' : '0')));
     document.querySelectorAll('.impsize').forEach(b => b.classList.toggle('sel', b.dataset.v === size));
     document.querySelectorAll('.imptone').forEach(b => b.classList.toggle('sel', b.dataset.v === tone));
     document.querySelectorAll('.impstay').forEach(b => b.classList.toggle('sel', b.dataset.v === (stay ? '1' : '0')));
@@ -179,8 +182,9 @@ const IMPACT = (() => {
   }
   document.querySelectorAll('.impsize').forEach(b => b.onclick = () => { size = b.dataset.v; put('pf_impsize', size); sync(); });
   document.querySelectorAll('.imptone').forEach(b => b.onclick = () => { tone = b.dataset.v; put('pf_imptone', tone); autoKey = ''; sync(); });
+  document.querySelectorAll('.impon').forEach(b => b.onclick = () => { on = b.dataset.v === '1'; put('pf_impon', b.dataset.v); if (on) loadArt(); else if (cracks) cracks.length = 0; sync(); });
   document.querySelectorAll('.impstay').forEach(b => b.onclick = () => { stay = b.dataset.v === '1'; put('pf_impstay', b.dataset.v); sync(); });
   { const s = document.getElementById('vImpT'); if (s) s.oninput = () => { life = +s.value; put('pf_imptime', s.value); sync(); }; }
   sync();
-  return { add, debris, roll, trail, draw, front, move, fall, get stay() { return stay; }, reset() { size = 'small'; tone = 'earth'; stay = false; life = LIFE_DEF; put('pf_impsize', size); put('pf_imptone', tone); put('pf_impstay', '0'); put('pf_imptime', life); sync(); } };
+  return { add, debris, roll, trail, draw, front, move, fall, get stay() { return stay; }, reset() { on = true; put('pf_impon', '1'); loadArt(); size = 'small'; tone = 'earth'; stay = false; life = LIFE_DEF; put('pf_impsize', size); put('pf_imptone', tone); put('pf_impstay', '0'); put('pf_imptime', life); sync(); } };
 })();
