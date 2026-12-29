@@ -3,14 +3,14 @@
 </p>
 
 <p align="center">
-  A 2D arena fighter for all 386 Pokémon of Generations 1 to 3.<br>
+  A 2D arena fighter for all 493 Pokémon of Generations 1 to 4.<br>
   Real stats, real moves and the real type chart, played in the browser or on Android.
 </p>
 
 <p align="center">
   <a href="https://github.com/amoldalwai/PokeFightersz/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/amoldalwai/PokeFightersz?label=release&color=2f7fe0"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platform-web%20%7C%20Android-3450e0">
-  <img alt="Roster" src="https://img.shields.io/badge/roster-386%20Pok%C3%A9mon-ffb73a">
+  <img alt="Roster" src="https://img.shields.io/badge/roster-493%20Pok%C3%A9mon-ffb73a">
   <img alt="Data" src="https://img.shields.io/badge/data-PokeAPI-ee5a3a">
 </p>
 
@@ -40,7 +40,7 @@
 
 ## Overview
 
-Poké Fighters Z takes the Pokémon data and turns it into a side-view fighter in the style of a Dragon Ball arena brawl. Every one of the 386 Pokémon is playable. A fighter is built from its PokeAPI entry: its types decide what it is strong and weak against, its learnset supplies the special moves you can equip, and its ability becomes an in-fight effect.
+Poké Fighters Z takes the Pokémon data and turns it into a side-view fighter in the style of a Dragon Ball arena brawl. Every one of the 493 Pokémon is playable. A fighter is built from its PokeAPI entry: its types decide what it is strong and weak against, its learnset supplies the special moves you can equip, and its ability becomes an in-fight effect.
 
 The whole game is plain HTML, CSS and JavaScript. There is no build step and no engine. The Android app is a thin WebView wrapper around the same files.
 
@@ -52,7 +52,7 @@ The whole game is plain HTML, CSS and JavaScript. There is no build step and no 
 
 | | |
 | --- | --- |
-| Pokémon | 386 (151 Kanto, 100 Johto, 135 Hoenn), 182 of them dual-typed |
+| Pokémon | 493 (151 Kanto, 100 Johto, 135 Hoenn, 107 Sinnoh), 235 of them dual-typed |
 | Moves | 341, split into 135 physical, 73 special and 133 status moves |
 | Average learnset | about 36 moves per Pokémon |
 | Types | 18, including Dark, Steel and Fairy |
@@ -171,6 +171,7 @@ A few things the chart makes obvious: Steel resists ten types and is immune to P
 | Research | Every offline battle pays points, win or lose (more for wins, streaks, flawless and quick KOs, Hard, best of 3 and your first win each day). Spend them to unlock fighters along a tree for each type; you start with 1 to 3 starters. Every Pokémon also earns mastery (four ranks, shown as medals) from the fights you play with it. An evolution needs the earlier stage at Rookie, Adept or Expert, a short evolution trial (one random goal in a 45 s fight against it, no win needed) and, from tier IV, that type's cup badge. A Pokémon with no earlier evolution needs type mastery instead, and legendaries also need 3 cup badges. Signature moves need Adept. A Pokémon starts with the first 4 of its specials free; the others are bought on the Moves screen for 35 to 245 points each, by move strength, and your chosen 3 are remembered. Online battles always have every Pokémon and every move, and Settings has an Unlock all switch and a backup code for your progress. Tapping a Pokémon in the tree shows its Pokédex entry from PokeAPI (category, size, habitat, ability and description). A new mastery rank, a new type rank or an unlocked fighter plays a full-screen rank-up celebration. |
 | Tournament | Choose one of 18 type cups or the Open Cup. In a type cup you can only bring a Pokémon of that type, and every opponent is of that type too. You fight through an eight fighter knockout bracket on arenas that suit the type; opponents hit harder each round, you can see your next opponent's types, moves and fighting style, change your own moves between rounds, and pick a perk after every win. Win the bracket and the cup's Gym Leader sends out their ace Pokémon with its strongest moves and extra health. Lose any fight and you are out. Beating the ace earns the cup's badge, with a bronze, silver or gold rim for the lowest difficulty you played on, bonus research points, and medals for a Flawless run, an Underdog win, a Hardcore (Hard difficulty) win, and Master for all 18 cups. Badges, the Hall of Fame and your bracket are saved on the device. The cup picker marks unwon cups as NEW, has a Next New Cup button and difficulty chips, and the Hall of Fame keeps run stats and lets you challenge the ace of any cup you have won. |
 | Online 1v1 | Fight a friend on another phone over Wi-Fi. |
+| Challenges | Single fights with their own rules, plus Survival Waves. Pick the level and the arena (Random by default, or any built-in arena or one of your own maps); Survival Waves with Event maps uses the event arenas instead. |
 | Practice | A training dummy that stands still or guards. |
 | Move Lab | A sandbox with infinite stamina for trying every special move. |
 | Watch AI fight | Two AI fighters battle it out, handy for seeing a matchup. |
@@ -205,9 +206,17 @@ How it stays smooth and fair:
 | Grab | G |
 | Ability burst | R |
 | Switch lane | Q (back) / E (front) |
+| Charged hit (breaks a guard) | Hold J, then let go |
+| Dive kick | S or Down + J in the air |
+| Sweep / push finisher | Hold down / forward on the last hit of a combo |
+| Quick get-up | Jump as you land from a knockdown |
 | Pause | P or Esc |
 
 On phones the same actions are on-screen buttons. The in-game **How to Play** screen walks through every move with a replay.
+
+A press that comes a moment too early still counts, a lane change at the last moment is a **perfect dodge** (the next hit is stronger), and attacking during a dash is a running strike. Flyers stay on the ground by default, and heavy Pokémon shake the screen when they land.
+
+**Use stats to change behaviour** (Settings, Gameplay; off by default, online matches use the host's choice). Speed and weight give every Pokémon a body class: Featherweight (double dash, 4-hit combo), Speedster (dashes out of attacks), All-rounder, Bruiser (wears down guards) and Titan (light hits do not stop it). Defense and Sp. Def reduce damage, height changes reach, heavier ones dodge later, and dashes change: shoulder charge (heavy), ghost dash (Ghost) and pounce (four-legged).
 
 ## Install and run
 
@@ -223,18 +232,26 @@ On phones the same actions are on-screen buttons. The in-game **How to Play** sc
 | --- | --- |
 | `index.html` | Page structure, menus and most of the styling |
 | `game.js` | The game: fighters, moves, AI, rendering, menus, tournament |
+| `body.js` | Body classes, special dashes, perfect dodge, charged hit, dive kick, finishers, quick get-up and the landing stomp |
+| `impacts.js` | Craters, broken ground, cracks and pebbles from `assets/fx/`, left by heavy hits, heavy landings and moves from the ground; rolling attacks throw stones. Settings hold size, colour, fade time (3 to 40 s) and whether marks stay all match |
+| `anime.js` | Settings, Audio, Enable Anime Sound: a Pokémon says its name on cut-ins, the ultimate and winning, and roars on specials, and now and then when hurt by a critical. The clips are in `assets/anime/`, built by `tools/build_anime.js` from a local folder |
 | `net.js`, `net.css` | Online 1v1 lobby, lockstep networking and the update check |
 | `unlock.js` | Research tree, points, mastery ranks, evolution trials and the progress backup |
 | `record.js` | The per-Pokémon record screen and its saved statistics |
 | `rankup.js` | The full-screen rank-up and new-fighter celebration |
 | `mymusic.js` | Settings, Audio, My songs: audio files the player imports (copied into the app's own storage), played in menus and/or battles, shuffled or one chosen song |
 | `detmath.js` | Deterministic math so both phones compute identical fights |
+| `movesfx.js` | Settings, Audio, Allow SFX sound and SFX sound volume: each move plays its own clip once, only while the move is active (long ones are cut at 3 s with a fade, and it starts again when a cut-in ends). Status, stat, hit, faint, ball, berry and flee sounds use the same switch. `data/movesfx.js` and `assets/movesfx/` are built by `tools/build_movesfx.js` |
 | `data/` | Generated data: `pokedex.js` (stats, types, learnsets, moves), `typechart.js`, `abilities.js`, plus move effect tables (specfx.js holds the type specials) |
 | `assets/` | Sprites, icons, arena backgrounds, music and sound effects |
 | `howto.html` | The interactive how to play guide |
 | `docs/` | Screenshots used in this README |
 
 The data files in `data/` are generated from PokeAPI and marked as generated, so they are not meant to be edited by hand.
+
+## Adding Gen 4
+
+`tools/build_gen4.js` (stats, moves, abilities, Pokédex text, research tree, Open World roster) and `tools/build_gen4_assets.py` (sprites, Black/White strips, PMD sheets) build #387 to 493 and leave #1 to 386 as they were. Gen 4 has no Emerald sprites, so its hit pose is the Diamond/Pearl one. The animated sheets, pose fit, extra sprites, walk frames and move sounds come from the same tools as before.
 
 ## Open World
 
@@ -250,11 +267,12 @@ The data files in `data/` are generated from PokeAPI and marked as generated, so
 - The animated attack sprites in `assets/anim/` are the animated Pokémon sprites of Pokémon HeartGold/SoulSilver, Platinum, Diamond/Pearl and Emerald (including the Emerald back view) from the [PokeAPI sprites](https://github.com/PokeAPI/sprites) repository, repacked by `tools/build_animsheets.js` into lossless WebP sheets with `data/animsheets.js` as their frame table. The **Animated attacks** setting makes specials play them, one set per attack in turn.
 - Move icons and the icon-based move art (Haunting, Coffin Drop, Soul Lantern, Shadow Reach, Hex Mark, Red Eye Ambush, Mind Lock, Time Warp, Toxic Cauldron, Fairy Ring, Crunch, Viper Jaws; built from `mockups/sp_v3_h.js` into `data/specfx.js`) from [game-icons.net](https://game-icons.net/) by Lorc, Delapouite, Skoll, sbed, DarkZaitzev, Willdabeast and other contributors, used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). `data/moveicons.js` is generated from them by `tools/build_moveicons.js`.
 - Hit, impact, whoosh and interface sounds in `assets/sfx/` are CC0: [Kenney](https://kenney.nl) (Impact Sounds, Interface Sounds, Sci-fi Sounds, RPG Audio) and the OpenGameArt pack [37 hits/punches](https://opengameart.org/content/37-hitspunches). No attribution is required; they are listed here as thanks. The built-in synthesizer is the fallback when a file is missing.
+- The move sounds in `assets/movesfx/` are the attack sound effects of Pokémon X and Y, owned by Nintendo, Game Freak and The Pokémon Company.
 - Boss trainer sprites in `assets/trainers/` from Pokémon Showdown (`play.pokemonshowdown.com/sprites/trainers`), drawn by the sprite artists credited there. Pokémon and its trainers are trademarks of Nintendo, Game Freak and The Pokémon Company; this is an unofficial fan project.
-- The extra 2D poses in `assets/xs/` (all 386 Pokémon, `data/extrasprites.js`) are fan-drawn sprites from the gallery pages of [FusionDex](https://www.fusiondex.org/), packed by `tools/fetch_extrasprites.js` and `tools/build_extrasprites.py`. The artists are listed in `assets/xs/credits.txt`. The **Extra sprites** setting (6, 10, 15, 20 or All per Pokémon, a new random set each fight) mixes them into strikes, casts and hits in the 2D style. **Sort sprites** (Settings) opens a swipe screen where you drop each sprite into a category (strike, cast, hurt, knockdown, jump, fly, wings open, guard, charge, stand, dash, any) or reject it; it saves as you go (`pf_xsort`), applies to the next fight, and can be restored to the default at any time. Sprites you skip or leave unsorted stay random.
+- The extra 2D poses in `assets/xs/` (451 of the 493 Pokémon; FusionDex has none for 42 from Gen 4, `data/extrasprites.js`) are fan-drawn sprites from the gallery pages of [FusionDex](https://www.fusiondex.org/), packed by `tools/fetch_extrasprites.js` and `tools/build_extrasprites.py`. The artists are listed in `assets/xs/credits.txt`. The **Extra sprites** setting (6, 10, 15, 20 or All per Pokémon, a new random set each fight) mixes them into strikes, casts and hits in the 2D style. **Sort sprites** (Settings) opens a swipe screen where you drop each sprite into a category (strike, cast, hurt, knockdown, jump, fly, wings open, guard, charge, stand, dash, any) or reject it; it saves as you go (`pf_xsort`), applies to the next fight, and can be restored to the default at any time. Sprites you skip or leave unsorted stay random.
 - Walk frames: Pokémon walk through three of those sprites (`data/walk.js`, picked by `tools/build_walk.py`, which scores artist, colour and shape match so the steps look alike), cycled A-B-C-B in step with the hop. A Pokémon gets a second set of other frames as a variation when those are similar enough too, and a fighter takes a different one of its sets (up to three) each time it starts walking or turns round. 2D style only; legless or floating Pokémon and ones without a good match keep the old hop and tilt. The **Flyers stay on the ground** setting (off by default, single player only) makes flying types walk instead of take off.
 - Online matchmaking uses [PeerJS](https://peerjs.com/).
-- The Open World walk sheets in `assets/world/pmd8/` (all 386 Pokémon, 8 directions, `data/pmd8.js`) are from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab); the sprite artists are credited in that repository. The town, building and character art in `assets/world/` was generated by the author.
+- The Open World walk sheets in `assets/world/pmd8/` (488 Pokémon, 8 directions, `data/pmd8.js`) are from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab); the sprite artists are credited in that repository. The town, building and character art in `assets/world/` was generated by the author.
 - Created by Amol Ashok Dalwai.
 
 Pokémon and all related names are trademarks of Nintendo, Creatures Inc. and Game Freak. This is an unofficial, non-commercial fan project.

@@ -44,7 +44,7 @@ const MM = (() => {
     if (want && cur.place !== place && performance.now() >= cool) start(place);
     const a = cur.a; if (!a) return;
     const target = want && cur.place === place ? o.vol : 0;
-    cur.vol += (target - cur.vol) * .12; a.volume = Math.min(1, Math.max(0, cur.vol));
+    cur.vol += (target - cur.vol) * (target < cur.vol ? .45 : .12); a.volume = Math.min(1, Math.max(0, cur.vol));
     if (o.bg) { if (!a.paused) a.pause(); } else if (target > 0 && a.paused) { const p = a.play(); if (p && p.catch) p.catch(() => { }); } else if (target === 0 && cur.vol < .01 && !a.paused) a.pause();
   }
   const want = p => on(p) || (!!pv && p === 'menu'); // the game keeps its own music off while a place uses a song or one is previewed

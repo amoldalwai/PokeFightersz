@@ -4,7 +4,7 @@
 // Progress is one short JSON value in localStorage ('pf_prog'). It survives app updates; only uninstalling (or clearing app data) removes it.
 // Online battles never look at it: everyone has every Pokémon there.
 const PROG = (() => {
-  const KEY = 'pf_prog', N = 386, COST = [0, 150, 350, 700, 1200, 2500], ROM = ['', 'I', 'II', 'III', 'IV', 'V'], LEGMIN = 12, OFFER = [1, 4, 7, 172, 74, 92];
+  const KEY = 'pf_prog', N = 493, COST = [0, 150, 350, 700, 1200, 2500], ROM = ['', 'I', 'II', 'III', 'IV', 'V'], LEGMIN = 12, OFFER = [1, 4, 7, 172, 74, 92];
   const NW = 120, NH = 148, CWID = 158, RH = 164, PADX = 16, PADY = 14;
   const DIFFM = { Easy: .75, Normal: 1, Hard: 1.5 };
   const MLV = [0, 6, 24, 60, 120], MNAME = ['', 'ROOKIE', 'ADEPT', 'EXPERT', 'MASTER'], TRK = [0, 30, 90, 200], RICON = ['medal', 'rank-1', 'rank-2', 'rank-3', 'laurels-trophy'];
@@ -16,8 +16,8 @@ const PROG = (() => {
   const tier = id => TREE[id][0], par = id => TREE[id][1];
   const hex = t => TYPE_HEX[t] || '#888';
   const gi = n => GI_UI[n] ? `<svg class="rsI" viewBox="0 0 512 512"><path d="${GI_UI[n]}"/></svg>` : '';
-  // ---- saving: points, battles, a bit map of the 386 fighters, and a few small counters
-  const pack = own => { const a = new Uint8Array(49); for (let i = 1; i <= N; i++) if (own[i]) a[(i - 1) >> 3] |= 1 << ((i - 1) & 7); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s); };
+  // ---- saving: points, battles, a bit map of the fighters, and a few small counters
+  const pack = own => { const a = new Uint8Array((N + 7) >> 3); for (let i = 1; i <= N; i++) if (own[i]) a[(i - 1) >> 3] |= 1 << ((i - 1) & 7); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s); };
   const unpack = b64 => { const s = atob(b64), own = new Uint8Array(N + 1); if (s.length < 49) throw 0; for (let i = 1; i <= N; i++) if (s.charCodeAt((i - 1) >> 3) & (1 << ((i - 1) & 7))) own[i] = 1; return own; };
   // moves bought beyond a Pokémon's first four: "pokedexNo:id.id;..." where an id is the position of the move name in MOVE_IDS (data/moveids.js)
   const mvEnc = () => Object.entries(S.mv).filter(([, a]) => a.length).map(([p, a]) => p + ':' + a.join('.')).join(';');
@@ -202,6 +202,11 @@ const PROG = (() => {
     const ab = typeof ABIL_OF !== 'undefined' && ABIL_OF[id], f = (k, v) => `<span>${k}<b>${v}</b></span>`;
     return `<div class="rsDex"><div class="rsDh">${gi('scroll-unfurled')}<b>POK\u00c9DEX</b><em>${d[0]} Pok\u00e9mon</em></div><div class="rsDf">${f('HEIGHT', p.h + ' m')}${f('WEIGHT', p.w + ' kg')}${d[1] ? f('HABITAT', nm(d[1])) : ''}${ab ? f('ABILITY', nm(ab)) : ''}</div><p>${d[2]}</p></div>`;
   }
+  function feelBlock(id) { // how it fights, from body.js
+    if (typeof BODY === 'undefined') return '';
+    const n = BODY.notes(dx(id)), li = a => a.map(t => `<li>${t}</li>`).join('');
+    return `<div class="rsDex rsFeel"><div class="rsDh">${gi('crossed-swords')}<b>IN BATTLE</b><em>${n.name}</em></div><ul>${li(n.lines)}${n.always ? li([n.always]) : ''}</ul>${GM.body ? '' : '<small>Turn on <b>Use stats to change behaviour</b> (Settings, Gameplay) to fight this way.' + (n.always ? ' The stomp is always on.' : '') + '</small>'}</div>`;
+  }
   function panel() {
     const P = $$('rsPanel'), id = sel;
     if (!id || prim(id) !== type) {
@@ -213,7 +218,7 @@ const PROG = (() => {
     const p = dx(id), st = status(id), t = tier(id), q = par(id), c = cost(id);
     P.style.setProperty('--c', hex(p.types[0]));
     let html = `<div class="rsHead"><div class="rsBig" style="--c:${hex(p.types[0])}"><img src="${stillUrl(p)}" alt=""></div><div><h2>${nm(p.name)}${t === 5 ? ' <span style="color:#ffd34d">\u2605</span>' : ''}</h2><div>${p.types.map(x => `<span class="rsTag" style="background:${hex(x)}">${x}</span>`).join('')}<span class="rsTag" style="background:#2d3978">TIER ${ROM[t]}</span></div><div class="rsChips"><span>HP ${p.hp}</span><span>ATK ${p.atk}</span><span>SPA ${p.spa}</span><span>SPE ${p.spe}</span><span>POWER ${bst(id)}</span>${st === 'owned' ? '' : `<span class="pr">PRICE ${c}</span>`}</div></div></div>`;
-    html += dexBlock(id);
+    html += feelBlock(id) + dexBlock(id);
     if (st === 'owned') {
       html += masteryRow(id) + `<div class="rsNote">Win with ${nm(p.name)} to raise its mastery. Adept unlocks its signature \u2605 moves, and higher ranks open its evolutions.</div><div id="rsBtn" class="own">\u2713 UNLOCKED</div>`;
       const rc = typeof REC !== 'undefined' && REC.get(id); html += `<div id="rsRec" data-id="${id}">${gi('podium')}<span>VIEW RECORD</span><small>${rc ? rc.w + 'W \u2013 ' + (rc.f - rc.w) + 'L' : 'no fights yet'}</small></div>`;

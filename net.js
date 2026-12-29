@@ -2,9 +2,9 @@
 // Both devices run the same simulation at a fixed 60 Hz from the same seed and exchange only the controls, so effects and sound come for free.
 // The host plays the left fighter (P), the guest the right one (E).
 (() => {
-  const TICK = 1 / 60, INIT_D = 4, MAX_D = 16, HASH_EVERY = 20, HELD = 63; // HELD: the first six input bits are held keys (the rest are one-shot presses)
-  const NET_VER = '0.26.0'; // bump on every release: friends must run exactly the same game code to stay in sync
-  const KEYS = ['l', 'r', 'guard', 'down', 'upHold', 'charge', 'up', 'dash', 'laneBack', 'laneFront', 'melee', 'ranged', 'special', 'special2', 'special3', 'beam', 'grab', 'tap', 'ability'];
+  const TICK = 1 / 60, INIT_D = 4, MAX_D = 16, HASH_EVERY = 20, HELD = 63 | 1 << 19; // HELD: the input bits of held keys (the rest are one-shot presses)
+  const NET_VER = '0.30.6'; // bump on every release: friends must run exactly the same game code to stay in sync
+  const KEYS = ['l', 'r', 'guard', 'down', 'upHold', 'charge', 'up', 'dash', 'laneBack', 'laneFront', 'melee', 'ranged', 'special', 'special2', 'special3', 'beam', 'grab', 'tap', 'ability', 'hold'];
   const enc = i => { let m = 0; for (let k = 0; k < KEYS.length; k++) if (i[KEYS[k]]) m |= 1 << k; return m; };
   const dec = m => { const o = {}; for (let k = 0; k < KEYS.length; k++) if (m & (1 << k)) o[KEYS[k]] = true; return o; };
 
@@ -146,11 +146,11 @@
   }
   function fight() {
     if (N.role !== 'host' || !N.rival || !verOk()) return;
-    const cfg = { seed: (nativeRnd() * 4294967296) >>> 0, pa: selYou, pb: N.rival.pk, spP: specIdx(selYou), spE: N.rival.spec, abP: abSlugOf(dexById(selYou)), abE: N.rival.ab, bestOf, theme: OLT(), wx: VAR.wxSel(), ev: VAR.evOn() ? 1 : 0, hz: VAR.hzOn() ? 1 : 0, sprite: spriteStyle, gm: [GM.dmg, GM.sta, GM.ki, GM.fat, GM.ab], names: [myName(), N.info.name] };
+    const cfg = { seed: (nativeRnd() * 4294967296) >>> 0, pa: selYou, pb: N.rival.pk, spP: specIdx(selYou), spE: N.rival.spec, abP: abSlugOf(dexById(selYou)), abE: N.rival.ab, bestOf, theme: OLT(), wx: VAR.wxSel(), ev: VAR.evOn() ? 1 : 0, hz: VAR.hzOn() ? 1 : 0, sprite: spriteStyle, gm: [GM.dmg, GM.sta, GM.ki, GM.fat, GM.ab, GM.body], names: [myName(), N.info.name] };
     send({ t: 'start', cfg }); begin(cfg);
   }
   function begin(cfg) {
-    if (!N.saved) N.saved = { sprite: spriteStyle, best: bestOf, low: lowQ, theme: themeIdx, gm: [GM.dmg, GM.sta, GM.ki, GM.fat, GM.ab] };
+    if (!N.saved) N.saved = { sprite: spriteStyle, best: bestOf, low: lowQ, theme: themeIdx, gm: [GM.dmg, GM.sta, GM.ki, GM.fat, GM.ab, GM.body] };
     Object.assign(N, { cfg, spvReady: undefined, spvMine: undefined, go: false, readyL: false, readyR: false, rmL: false, rmR: false, tick: 0, simT: 0, acc: 0, loc: {}, rem: {}, hl: {}, hr: {}, stall: 0, D: INIT_D, wantD: INIT_D, hitch: 0, stallEv: [], lastStall: 0, fpL: null, fpR: null, lastDiff: null, desyncAt: 0, desync: 0, ring: {}, calls: [], nCalls: 0, peerRing: null, diag: null, ringSent: false });
     setGM(cfg.gm);
     for (let t = 0; t < INIT_D; t++) { N.loc[t] = 0; N.rem[t] = 0; }
@@ -160,10 +160,10 @@
     startMatch({ online: cfg });
   }
   // everything that changes how a fight plays out must be identical on both devices, so the host's gameplay multipliers win
-  function setGM(g) { if (g && g.length >= 3) { GM.dmg = +g[0]; GM.sta = +g[1]; GM.ki = +g[2]; GM.fat = g.length > 3 && !+g[3] ? 0 : 1; GM.ab = g.length > 4 && [35, 60, 80].includes(+g[4]) ? +g[4] : 35; } }
+  function setGM(g) { if (g && g.length >= 3) { GM.dmg = +g[0]; GM.sta = +g[1]; GM.ki = +g[2]; GM.fat = g.length > 3 && !+g[3] ? 0 : 1; GM.ab = g.length > 4 && [35, 60, 80].includes(+g[4]) ? +g[4] : 35; GM.body = g.length > 5 && +g[5] ? 1 : 0; } }
   function envFp() { // a short description of this device's setup; if two devices disagree the fight cannot stay in sync
     const sp = f => f.specs.map(s => s.name).join(',');
-    return { gm: [GM.dmg, GM.sta, GM.ki, GM.fat, GM.ab].join(','), low: lowQ, life: LIFE, anim: ANIM2D, sprite: spriteStyle, size: [P.w, P.h, E.w, E.h].map(v => Math.round(v * 10)).join(','), hp: Math.round(P.maxhp) + ',' + Math.round(E.maxhp), moves: sp(P) + '|' + sp(E), abil: P.abBase.name + ',' + E.abBase.name, bo: bestOf };
+    return { gm: [GM.dmg, GM.sta, GM.ki, GM.fat, GM.ab, GM.body].join(','), low: lowQ, life: LIFE, anim: ANIM2D, sprite: spriteStyle, size: [P.w, P.h, E.w, E.h].map(v => Math.round(v * 10)).join(','), hp: Math.round(P.maxhp) + ',' + Math.round(E.maxhp), moves: sp(P) + '|' + sp(E), abil: P.abBase.name + ',' + E.abBase.name, bo: bestOf };
   }
   NETG.ready = () => { // this device has loaded the fighters; wait (briefly) for the effect sprites too so both devices start the same way
     const t0 = performance.now(), go = () => { N.spvMine = NETG.spvNow ? !!NETG.spvNow() : false; N.readyL = true; N.fpL = { ...envFp(), spv: N.spvMine }; send({ t: 'rdy', fp: N.fpL }); checkGo(); };

@@ -568,7 +568,7 @@ body.triOn #hud .side{display:none}
 #bgPad{position:absolute;left:0;top:0;width:100%;height:100%;filter:blur(5px)}
 #fullfx{position:fixed;inset:0;z-index:60;pointer-events:none}#fullfx>div{position:absolute;inset:0}#washF{mix-blend-mode:screen}
 body.noHud #fullfx{display:none}
-#cinFx,#cineCv,#vsPc{left:50%!important;right:auto!important;margin-left:-480px}
+#cinFx,#vsPc{left:50%!important;right:auto!important;margin-left:-480px}
 .eye{position:absolute;right:10px;top:42px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);color:#cfe0ff;cursor:pointer;z-index:2}
 .eye svg{width:16px;height:16px}
 .mp .tx{padding-right:30px}
@@ -590,59 +590,57 @@ body.noHud #fullfx{display:none}
 body.preview #hud,body.preview #gear,body.preview #practiceUI,body.preview #legend,body.preview #msg,body.preview #vsSplash,body.preview #touch,body.preview .mvb,body.preview #bars,body.preview #tug,body.preview .combo,body.preview #wx{display:none!important}
 #title .tbtns{gap:10px}#title .tbtns .bigbtn{padding:9px 0;font-size:22px}
 
-/* ---- modern combat HUD: glass panels, portrait chips, slim bars, banked stamina levels */
-#hud{height:118px}
-#hud .side{position:absolute;top:10px;width:380px;height:94px;border-radius:18px;border:1px solid transparent}
-#hud .side::before{content:"";position:absolute;inset:-1px;border-radius:18px;box-sizing:border-box;background:linear-gradient(180deg,rgba(20,32,66,.84),rgba(9,16,38,.8));border:1px solid rgba(255,255,255,.16);box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);will-change:transform}
-#hud .side.l{left:10px}#hud .side.r{right:10px}
-#hud .face{position:absolute;top:9px;width:74px;height:74px;border-radius:15px;border:2px solid var(--tc,#5ac8ff);background:radial-gradient(circle at 50% 30%,#2a4a7a,#0c1a34);box-shadow:inset 0 0 12px rgba(0,0,0,.5);overflow:hidden;display:flex;align-items:flex-end;justify-content:center}
-#hud .l .face{left:9px}#hud .r .face{right:9px}
-#hud .face img{max-height:64px;max-width:66px;margin-bottom:3px;image-rendering:pixelated}
-#hud .info{position:absolute;top:9px;bottom:8px;width:270px}
-#hud .l .info{left:94px}#hud .r .info{right:94px}
-#hud .r1{display:flex;justify-content:space-between;align-items:baseline;height:18px;margin-bottom:6px}
+/* ---- combat HUD: clean glass panels with a round portrait, one HP bar and thin stamina and ki lines, glass timer */
+#hud{height:100px}
+#hud .side{position:absolute;top:14px;width:372px;height:54px;border-radius:14px;border:1px solid transparent}
+#hud .side::before{content:"";position:absolute;inset:-1px;border-radius:14px;box-sizing:border-box;background:rgba(6,10,26,.66);border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 14px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08);will-change:transform}
+#hud .side.l{left:22px}#hud .side.r{right:22px}
+#hud .face{position:absolute;top:-6px;width:66px;height:66px;border-radius:50%;border:3px solid var(--tc,#5ac8ff);background:radial-gradient(circle at 50% 30%,#2e4f82,#0c1a34);box-shadow:0 4px 12px rgba(0,0,0,.45);overflow:hidden;display:flex;align-items:flex-end;justify-content:center}
+#hud .l .face{left:-14px}#hud .r .face{right:-14px}
+#hud .face img{max-height:58px;max-width:58px;margin-bottom:2px;image-rendering:pixelated}
+#hud .info{position:absolute;top:7px;bottom:7px;display:grid;grid-template-columns:3fr 2fr;column-gap:6px;align-content:start}
+#hud .l .info{left:62px;right:12px}#hud .r .info{left:12px;right:62px;grid-template-columns:2fr 3fr}
+#hud .r1{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;height:16px}
 #hud .r .r1{flex-direction:row-reverse}
-#hud .pname{position:static;color:#fff;font:800 14px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.8px;text-shadow:none;text-transform:uppercase;white-space:nowrap}
-#hud .pname small{margin-left:8px;color:#ffd34d;font-size:9px;font-weight:700;letter-spacing:.5px;text-transform:none}
+#hud .pname{position:static;color:#fff;font:800 12.5px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:1.2px;text-shadow:none;text-transform:uppercase;white-space:nowrap}
+#hud .pname small{margin-left:8px;color:#ffd34d;font-size:10px;font-weight:600;letter-spacing:.4px;text-transform:none}
 #hud .r .pname small{margin-left:8px;margin-right:0}
-#hud .num{position:static;display:block;inset:auto;color:#fff;font:700 13px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.3px;text-shadow:none;-webkit-text-stroke:0;paint-order:normal}
-#hud .hp{position:relative;top:auto;left:auto;right:auto;clip-path:none;width:100%;height:13px;border-radius:7px;background:rgba(0,0,0,.4);padding:0;overflow:hidden;box-sizing:border-box}
-#hud .hp .back{position:absolute;inset:0;background:rgba(255,255,255,.07)}
-#hud .hp .fill{position:absolute;top:0;bottom:0;border-radius:7px}
+#hud .num{position:static;display:block;inset:auto;color:#c4d0f5;font:700 11px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.3px;text-shadow:none;-webkit-text-stroke:0;paint-order:normal}
+#hud .hp{position:relative;top:auto;left:auto;right:auto;clip-path:none;grid-column:1/-1;width:100%;height:10px;margin-top:3px;border-radius:5px;background:rgba(255,255,255,.1);padding:0;overflow:hidden;box-sizing:border-box}
+#hud .hp .back{position:absolute;inset:0;background:rgba(255,255,255,.04)}
+#hud .hp .fill{position:absolute;top:0;bottom:0;border-radius:5px}
 #hud .l .hp .fill{left:0;right:auto}#hud .r .hp .fill{right:0;left:auto}
 #hud .hp .fill:not(.trail){background:linear-gradient(#8dff6e,#2fc43a 60%,#1f9a2a)}
 #hud .hp .fill.trail{background:rgba(255,255,255,.7);opacity:1}
 #hud .hp.lowhp .fill:not(.trail){background:linear-gradient(#ff9a8a,#e0301e)}
 #hud .hp.lowhp .num{color:#fff}
-#hud .r3,#hud .r4{display:flex;align-items:center;gap:8px}
-#hud .r .r3,#hud .r .r4{flex-direction:row-reverse}
-#hud .r3{margin-top:5px;height:12px}#hud .r4{margin-top:4px;height:12px}
-#hud .lbl{width:52px;text-align:left;font:700 10px system-ui,Arial,sans-serif;letter-spacing:.9px;color:#aab7d8}
-#hud .r4 .lbl{width:18px}
-#hud .r .lbl{text-align:right}
-#hud .sta{position:relative;top:auto;left:auto;right:auto;flex:1;width:auto;height:9px;border:0;border-radius:5px;background:rgba(255,255,255,.12);box-sizing:border-box;overflow:hidden}
+#hud .r3,#hud .r4{position:relative;display:flex;align-items:center;margin-top:5px;height:4px}
+#hud .r3{grid-column:1;grid-row:3}#hud .r4{grid-column:2;grid-row:3}
+#hud .r .r3{grid-column:2}#hud .r .r4{grid-column:1}
+#hud .lbl{display:none}
+#hud .sta{position:relative;top:auto;left:auto;right:auto;flex:1;width:auto;height:4px;border:0;border-radius:2px;background:rgba(255,255,255,.12);box-sizing:border-box;overflow:hidden}
 #hud .sta::after{content:none}
-#hud .sta i{border-radius:5px;background:linear-gradient(90deg,#4ab8ff,#2a7cff)}
+#hud .sta i{border-radius:2px;background:linear-gradient(90deg,#4ab8ff,#2a7cff)}
 #hud .sta.low i{background:linear-gradient(90deg,#ff9a5a,#ff4a2a)}
 #hud .sta.warn{border:0;background:#7a1010}
 #hud .spct,#hud .ki{display:none!important}#hud .spct{flex:none;width:44px;height:18px;border-radius:9px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.14);font:800 12px system-ui,Arial,sans-serif;color:#7dff9a;display:flex;align-items:center;justify-content:center}
 #hud .spct.mid{color:#ffd34d}#hud .spct.lo{color:#ff7a6a}
-#hud .kibar{position:static;flex:1;width:auto;height:5px;border:0;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+#hud .kibar{position:static;flex:1;width:auto;height:4px;border:0;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
 #hud .kibar i{background:linear-gradient(90deg,#16d6c8,#8dff6a)}
 #hud .kibar.rdy{box-shadow:0 0 6px #8dff6a;border:0}
 #hud .ki{position:static;width:auto;min-width:30px;height:auto;background:none;clip-path:none;display:block;font:700 10px system-ui,Arial,sans-serif;letter-spacing:.4px;color:#9ff0d8;text-shadow:none;-webkit-text-stroke:0;text-align:center}
 #hud .ki.rdy{color:#caff8a}
-#hud .lv{display:flex;gap:4px;flex:none}
-#hud .lv i{width:14px;height:6px;border-radius:2px;background:rgba(255,211,77,.12);border:1px solid rgba(255,211,77,.3);box-sizing:border-box;transform:skewX(-24deg)}
-#hud .r .lv i{transform:skewX(24deg)}
-#hud .lv i.on{background:linear-gradient(#fff3a0,#ffc928);border-color:#ffe27a;box-shadow:0 0 6px 1px rgba(255,205,60,.85)}
-#hud .stat{position:absolute;left:0;right:auto;top:100%;margin-top:8px}
-#hud .r .stat{right:0;left:auto}
-#hud #timerWrap{left:50%;top:9px;width:118px;height:56px;margin-left:-59px;background:linear-gradient(#9fe0ff,#2f7fe0);clip-path:polygon(16% 0,84% 0,100% 50%,84% 100%,16% 100%,0 50%)}
-#hud #timer{left:50%;top:12px;width:112px;height:50px;margin-left:-56px;background:linear-gradient(#17305e,#0a1432);clip-path:polygon(16% 0,84% 0,100% 50%,84% 100%,16% 100%,0 50%);font:800 27px system-ui,Arial,sans-serif;text-shadow:none}
-#gear{top:68px;margin-left:-17px;width:34px;height:34px;border-radius:50%;background:rgba(10,20,46,.85);border:1px solid rgba(255,255,255,.35);font-size:20px;line-height:32px;filter:none}
-#hud .pips{top:78px}#hud .pips.l{left:calc(50% - 66px)}#hud .pips.r{left:calc(50% + 26px)}
-#hud #wx{top:120px;padding:4px 14px 4px 10px}
+#hud .lv{position:absolute;inset:0;display:flex;pointer-events:none}
+#hud .lv i{flex:1;height:auto;border:0;border-right:1px solid rgba(8,12,30,.9);border-radius:0;background:transparent;transform:none;box-shadow:none}
+#hud .lv i:last-child{border-right:0}
+#hud .lv i.on{background:rgba(255,226,122,.85)}
+#hud .stat{position:absolute;top:100%;margin-top:10px}
+#hud .l .stat{left:130px;right:auto}#hud .r .stat{right:130px;left:auto}
+#hud #timerWrap{display:none}
+#hud #timer{left:50%;top:10px;width:92px;height:46px;margin-left:-46px;clip-path:none;border-radius:14px;background:rgba(6,10,26,.66);border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 14px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08);box-sizing:border-box;font:800 30px system-ui,Arial,sans-serif;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+#gear{top:62px;margin-left:-14px;width:28px;height:28px;border-radius:50%;background:rgba(6,10,26,.6);border:1px solid rgba(255,255,255,.22);box-sizing:border-box;font-size:15px;line-height:26px;filter:none;opacity:.85}
+#hud .pips{top:70px}#hud .pips.l{left:calc(50% - 58px)}#hud .pips.r{left:calc(50% + 26px)}
+#hud #wx{top:98px;padding:2px 12px 2px 8px}
 #msg{font-style:italic;font-weight:800;font-size:68px;letter-spacing:2px;color:#fff;text-shadow:0 0 18px rgba(70,160,255,.9),0 3px 0 rgba(10,30,80,.8)}
 #msg::before,#msg::after{content:'';position:absolute;top:52%;width:150px;height:2px;background:linear-gradient(90deg,rgba(90,200,255,0),#5ac8ff);box-shadow:0 0 8px #3a8cff}
 #msg::before{left:calc(50% - 360px)}#msg::after{left:calc(50% + 210px);transform:scaleX(-1)}
@@ -674,6 +672,8 @@ body.preview #hud,body.preview #gear,body.preview #practiceUI,body.preview #lege
 @keyframes bobc{50%{translate:0 -5px}}
 #menu .cname,#mpName{margin-top:4px;font-size:30px;font-weight:900;letter-spacing:.5px;text-shadow:0 3px 12px rgba(0,0,0,.6)}
 #menu .cname small,#mpName small{font-size:13px;color:#b4c0e4;margin-right:8px}
+.bodyTag{grid-column:1/-1;font:800 9px/11px system-ui,sans-serif;letter-spacing:2px;color:#ffd34d}
+#menu .stats:has(.bodyTag){grid-template-columns:1fr 1fr 1fr;gap:0 8px}#menu .stats:has(.bodyTag) .srow{gap:4px}#menu .stats:has(.bodyTag) .srow span{width:24px;letter-spacing:0}#menu .stats:has(.bodyTag) .srow em{width:22px}
 #sYouTypes,#sRivalTypes,#mpTypes{display:flex;gap:4px;margin-top:4px}#sRivalTypes{justify-content:flex-end}
 #menu .tag,#movesPane .tag{font-size:11px;font-weight:800;padding:3px 11px;margin:0;letter-spacing:.8px}
 #menu .stats{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin-top:6px}
@@ -911,6 +911,7 @@ body:has(#pause.on) #practiceUI{display:none}
 .rsDex{background:#0b1030;border:1px solid #26306a;border-radius:12px;padding:10px 12px;flex:none;text-align:left}.rsDh{display:flex;align-items:center;gap:8px}.rsDh .rsI{width:18px;height:18px;color:#ffd34d;flex:none}.rsDh b{font:900 12px system-ui,sans-serif;letter-spacing:1.5px;color:#fff}.rsDh em{margin-left:auto;font:700 12px system-ui,sans-serif;font-style:normal;color:#8fa0d8}
 .rsDf{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:8px 0}.rsDf span{font:700 10px system-ui,sans-serif;letter-spacing:1px;color:#8fa0d8}.rsDf b{display:block;font:800 13px system-ui,sans-serif;letter-spacing:0;color:#fff;margin-top:1px}
 .rsDex p{margin:0;font:500 13px/1.5 system-ui,sans-serif;color:#cdd6f4}
+.rsFeel{flex:none}.rsFeel ul{margin:4px 0 0;padding-left:16px;font:500 13px/1.45 system-ui,sans-serif;color:#cdd6f4}.rsFeel small{display:block;margin-top:6px;font:500 11px/1.4 system-ui,sans-serif;color:#9fb0d8}
 #rsPanel #rsBtn{position:sticky;bottom:0;z-index:2;box-shadow:0 -8px 10px #0d1330}
 #rsRec{display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 12px;border-radius:12px;background:#1b2560;border:1px solid #3a4a94;color:#cfe0ff;font:800 13px system-ui,sans-serif;letter-spacing:1px;cursor:pointer;flex:none}#rsRec .rsI{width:20px;height:20px;color:#ffd34d;flex:none}#rsRec span{flex:1;text-align:left}#rsRec small{font:700 11px system-ui,sans-serif;color:#8fa0d8;letter-spacing:.3px}
 #rcHdr{position:absolute;left:0;top:0;right:0;height:52px;display:flex;align-items:center;gap:10px;padding:0 12px;background:linear-gradient(#1a2352,#111838);border-bottom:2px solid #2a3770}
@@ -960,7 +961,7 @@ body:has(#pause.on) #practiceUI{display:none}
 @keyframes rcPop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
 .rcChip{position:absolute;right:6px;bottom:6px;font:800 10px system-ui,sans-serif;letter-spacing:.5px;color:#cfe0ff;background:rgba(10,16,48,.85);border:1px solid #3a4a94;border-radius:6px;padding:1px 5px}
 #hud .recBtn{position:absolute;top:60px;width:30px;height:30px;padding:5px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:radial-gradient(circle at 50% 30%,#3a56a8,#16224e);color:#ffd34d;pointer-events:auto;cursor:pointer;z-index:3;box-shadow:0 2px 6px rgba(0,0,0,.5)}
-#hud .l .recBtn{left:62px}#hud .r .recBtn{right:62px}#hud .recBtn:active{transform:scale(.9)}#hud .recBtn .rsI{width:100%;height:100%}
+#hud .recBtn{top:54px;width:26px;height:26px;padding:4px}#hud .l .recBtn{left:156px}#hud .r .recBtn{right:156px}#hud .recBtn:active{transform:scale(.9)}#hud .recBtn .rsI{width:100%;height:100%}
 body.watch #hud .recBtn,body.onl #hud .recBtn{display:none}
 .sRec{display:inline-grid;place-items:center;vertical-align:middle;margin-left:10px;width:30px;height:30px;padding:5px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:radial-gradient(circle at 50% 30%,#3a56a8,#16224e);color:#ffd34d;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.5)}.sRec:active{transform:scale(.9)}.sRec .rsI{width:100%;height:100%}
 .rsChips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.rsChips span{font:700 11px system-ui,sans-serif;color:#cdd6f4;background:#1d2656;border-radius:6px;padding:2px 6px}.rsChips span.pr{background:#3a3010;color:#ffd34d}
@@ -1057,6 +1058,7 @@ body.watch #hud .recBtn,body.onl #hud .recBtn{display:none}
 .chMid{border:1px dashed rgba(255,255,255,.2);border-radius:18px;padding:8px 12px;text-align:center;font:600 12px system-ui;color:#9fb0d8;display:flex;flex-direction:column;justify-content:center;gap:6px}
 .chMid .lv{display:flex;gap:6px;justify-content:center}.chMid .lv button{font:800 12px system-ui;letter-spacing:1px;padding:5px 12px;border-radius:99px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#e8edff;cursor:pointer}.chMid .lv button.on{background:linear-gradient(135deg,#ffe27a,#ffb73a);color:#2b1c00;border-color:transparent}
 .chMid .band{position:relative;height:9px;border-radius:5px;background:#0007;overflow:hidden}.chMid .band i{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,#3a6aff,#6aa0ff)}.chMid .band em{position:absolute;top:-2px;bottom:-2px;width:3px;background:#ffd34d}
+.chArena{align-self:center;display:inline-flex;align-items:center;gap:8px;font:800 12px system-ui;letter-spacing:1px;padding:3px 14px 3px 4px;border-radius:99px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#e8edff;cursor:pointer}.chArena img,.chArena i{width:38px;height:22px;border-radius:99px;object-fit:cover;font-style:normal;line-height:22px;background:#2a3a6e}.chArena b{font-size:16px;line-height:1}
 .chSec{margin:14px 0 8px;font:800 12px system-ui;letter-spacing:3px;color:#9fb0d8;border-bottom:1px solid #2a3556;padding-bottom:5px}
 .chGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .chCard{--c:#7a8cff;position:relative;border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:12px;background:radial-gradient(130% 70% at 50% 0%,color-mix(in srgb,var(--c) 28%,transparent),transparent 70%),linear-gradient(180deg,#141b3b,#0a0f24);box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer;transition:transform .12s,box-shadow .12s;display:flex;flex-direction:column}
@@ -1112,6 +1114,9 @@ body.chMirror #imgB,body.chMirror #cvB{filter:hue-rotate(165deg) saturate(1.25)}
 .btn.ab.abU,.btn.ab.noki{filter:grayscale(.8) brightness(.7)}.btn.ab.abU .abpill{background:#8a8f9e;color:#111}.btn.ab.noki .abpill{background:#ff6a5a;color:#fff}
 .btn.ab.shake{animation:abShk .35s}@keyframes abShk{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
 body.lab #touch .btn.ab{display:none}
+#touch .btn[data-k=cry]{display:none;overflow:visible}body.cryBtn #touch .btn[data-k=cry]{display:flex}
+body.cryBtn #touch .btn.ab{left:93px!important}body.cryBtn.chAct #touch .btn[data-k=act]{bottom:332px!important}
+.btn[data-k=cry] span{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);font:900 9px system-ui,sans-serif;color:#2a1800;background:#ffc65a;border-radius:6px;padding:1px 5px}
 .mvb .tg{position:absolute;left:50%;top:-12px;transform:translateX(-50%);z-index:3;background:#ffc65a;color:#2a1800;font:900 9px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:1.2px;padding:2px 9px;border-radius:9px;border:1px solid #000}
 .mvb.ab.l.on{animation:mvl 1.7s ease both}.mvb.ab.r.on{animation:mvr 1.7s ease both}
 #mpTabs{position:absolute;left:292px;right:14px;top:62px;display:flex;gap:8px;z-index:3}
@@ -1163,6 +1168,7 @@ body.lab #touch .btn.ab{display:none}
     <div class="btn blue" data-k="guard" style="left:30px;bottom:196px;width:52px;height:52px"><b data-ic="shield"></b></div>
     <div class="btn" data-k="charge" style="left:96px;bottom:204px;width:52px;height:52px"><b data-ic="battery-charging"></b></div>
     <div class="btn ab" data-k="ability" style="left:29px;bottom:266px;width:54px;height:54px"><b data-ic="ab-aura"></b><i class="abring"></i><span class="abpill"></span></div>
+  <div class="btn" data-k="cry" style="left:29px;bottom:266px;width:54px;height:54px" aria-label="Play cry"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M15 8.5a5 5 0 0 1 0 7M17.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>CRY</span></div>
     <div class="btn" data-k="tackle" style="right:26px;bottom:26px;width:92px;height:92px"><b id="ic_tackle"></b></div>
     <div class="btn" data-k="leaf" style="right:132px;bottom:20px;width:68px;height:68px"><b id="ic_leaf"></b></div>
     <div class="btn" data-k="vine" style="right:18px;bottom:132px;width:68px;height:68px"><b id="ic_vine"></b></div>
@@ -1181,7 +1187,7 @@ body.lab #touch .btn.ab{display:none}
   <div class="ov on" id="title">
     <div class="sun"></div>
     <img class="logo" src="assets/logo.png" alt="Poké Fighters Z">
-    <div class="tline">GEN 1-3 ARENA BATTLES</div>
+    <div class="tline">GEN 1-4 ARENA BATTLES</div>
     <div class="tby">By Amol Ashok Dalwai</div>
     <img id="tImgA" class="tfighter" alt=""><img id="tImgB" class="tfighter" alt=""><img id="tSil" alt="">
     <div class="tbtns">
@@ -1340,7 +1346,7 @@ body.lab #touch .btn.ab{display:none}
   <div class="ov" id="treePane"><div class="rsBoard">
     <div id="rsHdr"><button class="rsBack" id="rsBack">&larr; MENU</button><h1>RESEARCH<small>Unlock fighters along each type tree</small></h1><div class="rsSp"></div>
       <div class="rsPill" id="rsBadges" title="Tournament cup badges won"></div>
-      <div class="rsPill"><span id="rsOwn">0</span>&nbsp;/ 386</div>
+      <div class="rsPill"><span id="rsOwn">0</span>&nbsp;/ 493</div>
       <div class="rsPill rsChip" id="rsUa" title="Single player only. Online battles always have every Pok&eacute;mon."><span>UNLOCK ALL</span><div class="rsSwi"></div></div>
       <div class="rsPill rsPts"><span class="rsCoin">P</span><b id="rsPts">0</b></div></div>
     <div id="rsTabs"></div>
@@ -1373,7 +1379,7 @@ body.lab #touch .btn.ab{display:none}
             <div class="oitem"><div class="t"><b>Sprites</b><small>How Pok&eacute;mon look in a fight</small></div><div class="seg"><button class="sprchip" data-s="pmd">Action</button><button class="sprchip" data-s="bw">2D poses</button><button class="sprchip" data-s="xy">3D</button></div></div>
             <div class="oitem" id="rMix"><div class="t"><b>Mixed poses</b><small>3D only: hits, casts and knockdowns use the 2D poses</small></div><button class="sw" id="optMix" aria-label="Mixed poses"></button></div>
             <div class="oitem" id="rAnim"><div class="t"><b>Animated attacks</b><small>Specials play the animated sprites of the HGSS, Platinum, Diamond/Pearl and Emerald games (2D, and 3D with mixed poses)</small></div><button class="sw" id="optAnim" aria-label="Animated attacks"></button></div>
-            <div class="oitem" id="rXs"><div class="t"><b>Extra sprites</b><small>2D, and 3D with mixed poses: extra poses mixed into strikes, casts and hits (a new random set each fight). How many per Pok&eacute;mon; All uses every sprite (Pok&eacute;mon 1 to 386)</small></div><div class="seg"><button class="xschip" data-x="0">Off</button><button class="xschip" data-x="6">6</button><button class="xschip" data-x="10">10</button><button class="xschip" data-x="15">15</button><button class="xschip" data-x="20">20</button><button class="xschip" data-x="all">All</button></div></div>
+            <div class="oitem" id="rXs"><div class="t"><b>Extra sprites</b><small>2D, and 3D with mixed poses: extra poses mixed into strikes, casts and hits (a new random set each fight). How many per Pok&eacute;mon; All uses every sprite (Pok&eacute;mon 1 to 493)</small></div><div class="seg"><button class="xschip" data-x="0">Off</button><button class="xschip" data-x="6">6</button><button class="xschip" data-x="10">10</button><button class="xschip" data-x="15">15</button><button class="xschip" data-x="20">20</button><button class="xschip" data-x="all">All</button></div></div>
             <div class="oitem"><div class="t"><b>Flyers stay on the ground</b><small>Flying, Ghost and floating Pok&eacute;mon (Mew, Koffing, Metagross...) walk and jump like the others instead of hovering. Single player only; online matches always use the normal rules</small></div><button class="sw" id="optFg" aria-label="Flyers stay on the ground"></button></div>
             <div class="oitem"><div class="t"><b>Sort sprites</b><small>Swipe each sprite into a category (strike, cast, hurt, wings open...). Saved automatically and used in the next fight. Reject ignores a sprite. You can restore the default any time.</small></div><button class="opick" id="optSort">Open</button></div>
             <div class="oitem"><div class="t"><b>Vibration</b><small>Buzz when you land or take a hit</small></div><button class="sw" id="optVibe" aria-label="Vibration"></button></div>
@@ -1384,7 +1390,12 @@ body.lab #touch .btn.ab{display:none}
             <div class="oitem"><div class="t"><b>Frame rate</b><small>30 keeps the phone cooler and saves battery. 60 is smoothest. Max follows a 90 or 120 Hz screen.</small></div><div class="seg"><button class="fpschip" data-f="30">30</button><button class="fpschip" data-f="60">60</button><button class="fpschip" data-f="0">Max</button></div></div>
             <div class="oitem"><div class="t"><b>Effects</b><small>Reduced drops clouds and some particles. Online fights always use full effects.</small></div><div class="seg"><button class="fxchip" data-x="full">Full</button><button class="fxchip" data-x="low">Reduced</button></div></div>
       <div class="oitem"><div class="t"><b>Screen shake</b><small>How hard the screen shakes on big hits. Turn it down or off if it bothers you.</small></div><div class="seg"><button class="shkchip" data-k="0">Off</button><button class="shkchip" data-k="0.5">Low</button><button class="shkchip" data-k="1">Normal</button><button class="shkchip" data-k="1.5">High</button></div></div>
-      <div class="oitem"><div class="t"><b>Type outline</b><small>A thin edge in the Pokémon's type colour so it stands out from the arena. It is turned off while Effects is Reduced.</small></div><div class="seg"><button class="olchip" data-o="1">On</button><button class="olchip" data-o="0">Off</button></div></div>
+      <div class="oitem"><div class="t"><b>Impact size</b><small>Craters and cracks left by heavy hits.</small></div><div class="seg"><button class="impsize" data-v="small">Small</button><button class="impsize" data-v="huge">Huge</button><button class="impsize" data-v="massive">Massive</button></div></div>
+<div class="oitem"><div class="t"><b>Ground marks</b><small>Fade out removes craters and cracks after the time below. Stay keeps them until the match ends.</small></div><div class="seg"><button class="impstay" data-v="0">Fade out</button><button class="impstay" data-v="1">Stay</button></div></div>
+<div class="oitem" id="rImpT"><div class="t"><b>Fade after</b><small>How long a mark stays on the floor.</small></div><div class="osl"><input type="range" class="vr" id="vImpT" min="3" max="40"><span class="vo" id="oImpT"></span></div></div>
+<div class="oitem"><div class="t"><b>Impact colour</b><small>Auto takes the colour from the floor of the arena.</small></div><div class="seg"><button class="imptone" data-v="earth">Earth</button><button class="imptone" data-v="auto">Auto</button><button class="imptone" data-v="soil">Dark soil</button></div></div>
+<div class="oitem"><div class="t"><b>Floor scenery</b><small>Rocks, grass and other small things on the floor. Hide them to see craters and cracks clearly.</small></div><div class="seg"><button class="propchip" data-p="1">Show</button><button class="propchip" data-p="0">Hide</button></div></div>
+<div class="oitem"><div class="t"><b>Type outline</b><small>A thin edge in the Pokémon's type colour so it stands out from the arena. It is turned off while Effects is Reduced.</small></div><div class="seg"><button class="olchip" data-o="1">On</button><button class="olchip" data-o="0">Off</button></div></div>
           </div>
         </section>
         <section id="oAudio"><h2>Audio</h2>
@@ -1398,6 +1409,13 @@ body.lab #touch .btn.ab{display:none}
             <div class="oitem" id="rMyM"><div class="t"><b>Menu music</b><small>Built-in, or your songs</small></div><button class="opick" id="mmMenu"></button></div>
             <div class="oitem" id="rMyB"><div class="t"><b>Battle music</b><small>Built-in, or your songs</small></div><button class="opick" id="mmBattle"></button></div>
             <div class="oitem" id="rVf"><div class="t"><b>Effects volume</b></div><div class="osl"><input type="range" class="vr" id="vFx" min="0" max="100"><span class="vo" id="oFx"></span></div></div>
+            <div class="oitem" id="rMsx"><div class="t"><b>Allow SFX sound</b><small>Every move plays its own sound while it is active</small></div><button class="sw" id="optMsfx" aria-label="Allow SFX sound"></button></div>
+            <div class="oitem" id="rMsv"><div class="t"><b>SFX sound volume</b></div><div class="osl"><input type="range" class="vr" id="vMsx" min="0" max="100"><span class="vo" id="oMsx"></span></div></div>
+            <div class="oitem" id="rAni"><div class="t"><b>Enable Anime Sound</b><small>Pok&eacute;mon voices and roars on specials, cut-ins, the ultimate and winning</small></div><button class="sw" id="optAnime" aria-label="Enable Anime Sound"></button></div>
+            <div class="oitem" id="rAniV"><div class="t"><b>Anime sound volume</b></div><div class="osl"><input type="range" class="vr" id="vAnime" min="0" max="100"><span class="vo" id="oAnime"></span></div></div>
+            <div class="oitem" id="rAniS"><div class="t"><b>Anime sound style</b><small>Split: voice on cut-ins and the ultimate, roar on specials. Take turns: roar, then voice. Together: the roar with the voice over it.</small></div><div class="seg ciwrap"><button class="animeschip" data-s="split">Split</button><button class="animeschip" data-s="turns">Take turns</button><button class="animeschip" data-s="both">Together</button><button class="animeschip" data-s="voice">Voice only</button><button class="animeschip" data-s="roar">Roar only</button></div></div>
+            <div class="oitem" id="rAniF"><div class="t"><b>How often on specials</b><small>Cut-ins, the ultimate and winning are always heard</small></div><div class="seg"><button class="animefchip" data-f="all">Every special</button><button class="animefchip" data-f="some">Now and then</button></div></div>
+            <div class="oitem"><div class="t"><b>Cry test button</b><small>A button by the ability button plays your Pok&eacute;mon's voice, roar and both in turn</small></div><button class="sw" id="optCry" aria-label="Cry test button"></button></div>
           </div>
         </section>
         <section id="oGame"><h2>Gameplay</h2>
@@ -1420,6 +1438,7 @@ body.lab #touch .btn.ab{display:none}
             <div class="oitem"><div class="t"><b>Ki regen</b></div><div class="osl"><input type="range" class="vr" id="gK" min="5" max="30"><span class="vo" id="oK"></span></div></div>
             <p class="oest" id="gEst"></p>
 <div class="oitem"><div class="t"><b>Move fatigue</b><small>Casting the same long-range move more than 6 times in a short while weakens it: -12% per extra cast, down to -50%, recovering about every 3 s. Applies to both fighters; online matches use the host's choice.</small></div><div class="seg"><button class="fatchip" data-f="1">On</button><button class="fatchip" data-f="0">Off</button></div></div>
+<div class="oitem"><div class="t"><b>Use stats to change behaviour</b><small>Weight and speed give each Pok&eacute;mon a body class with its own speed, dodge and attack timing. Heavy ones shoulder-charge, ghosts dash through the foe and four-legged ones pounce. Defense, Sp. Def and height matter too. Off plays the classic way. Online matches use the host's choice.</small></div><div class="seg"><button class="bodychip" data-f="1">On</button><button class="bodychip" data-f="0">Off</button></div></div>
 <div class="oitem"><div class="t"><b>Smart AI</b><small>The computer fights with a plan: it punishes a missed attack, follows a hit with a string or a grab, reads the pattern of your last moves and now and then parries. Off uses the old dice-roll AI. Offline fights only.</small></div><div class="seg"><button class="brainchip" data-f="1">On</button><button class="brainchip" data-f="0">Off</button></div></div>
 <div class="oitem"><div class="t"><b>Taunts</b><small>Speech bubbles that react to the fight: health, combos, status, tired moves, parries and the final seconds. Reduced keeps only those and slows them down. Online matches start with Off unless you pick a mode here.</small></div><div class="seg"><button class="tauntchip" data-t="on">On</button><button class="tauntchip" data-t="reduced">Reduced</button><button class="tauntchip" data-t="off">Off</button></div></div>
           </div>
@@ -1489,6 +1508,11 @@ body.lab #touch .btn.ab{display:none}
 <script src="rankup.js"></script>
 <script src="variety.js"></script>
 <script src="sorter.js"></script>
+<script src="data/movesfx.js"></script>
+<script src="movesfx.js"></script>
+<script src="anime.js"></script>
+<script src="impacts.js"></script>
+<script src="body.js"></script>
 <script src="game.js"></script>
 <script src="variety_moves.js"></script>
 <script src="variety_wx.js"></script>

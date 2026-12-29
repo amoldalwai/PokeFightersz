@@ -8,6 +8,12 @@ Object.assign(CHL, (() => {
   const KEY = 'pf_chal'; let rec = {}; try { rec = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
   const saveRec = () => { try { localStorage.setItem(KEY, JSON.stringify(rec)); } catch (e) { } };
   let lvl = 1, oppId = 0, saved = null, hudTxt = '', hudAt = 0;
+  let arenaId = ''; try { arenaId = localStorage.getItem('pf_charena') || ''; } catch (e) { }
+  const arenaIx = () => arenaId ? THEMES.findIndex(t => t.id === arenaId) : -1; // -1 = random, also when a chosen custom map was deleted
+  function pickArena() {
+    arPick = { id: arenaIx() < 0 ? '' : arenaId, done(id) { arenaId = id; try { localStorage.setItem('pf_charena', id); } catch (e) { } refresh(); } };
+    arTab = arenaIx() >= BUILTIN ? 'my' : 'all'; arPg = -1; drawArenas(); $h('arenaPane').classList.add('on');
+  }
   const inZone = (f, x, r) => !f.dead && Math.abs(f.x - x) < r && f.z + f.lift < 70;
   const bar = (f, c, txt, s) => ({ f, c, txt, s: s || 'L' });
   const away = (f, x) => ({ l: f.x <= x, r: f.x > x });
@@ -256,8 +262,9 @@ Object.assign(CHL, (() => {
     const el = $h('chPane'); if (!el) return; if (!owned(selYou)) { const o = POKEDEX.map(p => p.id).filter(owned); if (o.length) selYou = o[0]; }
     const you = dexById(selYou), L = BAND[lvl];
     const pk = (cls, p, label, extra) => `<div class="chPk ${cls}" style="--tc:${TYPE_HEX[p.types[0]] || '#3a4a7a'}"><img src="assets/pose/hg/${p.name}.png" alt=""><div><span class="ct">${label}</span><b>${nm(p.name).toUpperCase()}</b><small>${p.types.join(' / ').toUpperCase()}  |  STRENGTH ${bst(p)}</small>${extra}</div></div>`;
-    el.innerHTML = `<div class="chTop"><button class="chip" id="chBack">BACK</button><h1>CHALLENGES</h1></div><div class="chScroll"><div class="chPair">${pk('you', you, 'YOUR POKEMON', '<button id="chPick">CHANGE</button>')}<div class="chMid"><b style="color:#fff;letter-spacing:2px">LEVEL</b><div class="lv">${LV.map((l, i) => `<button data-l="${i}" class="${i === lvl ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div><span>Every challenge draws a random rival of similar strength (${Math.round(L[0] * 100)}% to +${Math.round(L[1] * 100)}%)</span></div></div>${CHL.wavesCard ? CHL.wavesCard() : ''}<div class="chSec">THE FIRST SEVEN</div><div class="chGrid">${ORDER.map(card).join('')}</div><div class="chSec">MORE CHALLENGES</div><div class="chGrid">${NEWC.map(card).join('')}</div></div>`;
-    $h('chBack').onclick = () => showScreen('title'); $h('chPick').onclick = () => openPicker('you');
+    const ai = arenaIx(), arBtn = `<button class="chArena" id="chArena">${ai < 0 ? '<i>?</i>' : `<img src="${arThumb(THEMES[ai])}" alt="">`}<span>ARENA: ${ai < 0 ? 'RANDOM' : THEMES[ai].name.replace(/</g, '&lt;').toUpperCase()}</span><b>\u203a</b></button>`;
+    el.innerHTML = `<div class="chTop"><button class="chip" id="chBack">BACK</button><h1>CHALLENGES</h1></div><div class="chScroll"><div class="chPair">${pk('you', you, 'YOUR POKEMON', '<button id="chPick">CHANGE</button>')}<div class="chMid"><b style="color:#fff;letter-spacing:2px">LEVEL</b><div class="lv">${LV.map((l, i) => `<button data-l="${i}" class="${i === lvl ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div>${arBtn}<span>Every challenge draws a random rival of similar strength (${Math.round(L[0] * 100)}% to +${Math.round(L[1] * 100)}%)</span></div></div>${CHL.wavesCard ? CHL.wavesCard() : ''}<div class="chSec">THE FIRST SEVEN</div><div class="chGrid">${ORDER.map(card).join('')}</div><div class="chSec">MORE CHALLENGES</div><div class="chGrid">${NEWC.map(card).join('')}</div></div>`;
+    $h('chBack').onclick = () => showScreen('title'); $h('chPick').onclick = () => openPicker('you'); $h('chArena').onclick = pickArena;
     el.querySelectorAll('.chMid .lv button').forEach(b => b.onclick = () => { lvl = +b.dataset.l; refresh(); });
     el.querySelectorAll('.chCard').forEach(c => c.onclick = () => start(c.dataset.id));
   }
@@ -271,7 +278,7 @@ Object.assign(CHL, (() => {
     if (id === 'evolve') { c.forms = pickForms(you, lvl, rival, 9); rival = c.forms[0]; }
     if (id === 'tri') { const o = rivalPool(you, lvl).filter(p => p.id !== rival); let p2 = lvl === 2 ? pickLegend(2, you) : o[Math.floor(Math.random() * o.length)]; for (let k = 0; k < 8 && p2.id === rival; k++) p2 = lvl === 2 ? pickLegend(2, you) : o[Math.floor(Math.random() * o.length)]; if (p2.id === rival) p2 = o.find(p => p.id !== rival) || p2; c.id2 = p2.id; c.set2 = await loadSet(dexById(c.id2)); }
     if (id === 'dual') { const o = rivalPool(you, lvl).filter(p => p.id !== rival); c.id2 = o[Math.floor(Math.random() * o.length)].id; c.set2 = await loadSet(dexById(c.id2)); }
-    selRival = rival; themeIdx = Math.floor(Math.random() * THEMES.length); setTheme(THEMES[themeIdx]); audio(); CHL.run = c; await startMatch({ chal: true });
+    selRival = rival; themeIdx = arenaIx() >= 0 ? arenaIx() : Math.floor(Math.random() * THEMES.length); setTheme(THEMES[themeIdx]); audio(); CHL.run = c; await startMatch({ chal: true });
   }
   function restore() {
     if (!CHL.run && !saved) return; const c = CHL.run; if (c && c.d.end) c.d.end(c);
@@ -330,7 +337,7 @@ Object.assign(CHL, (() => {
   }
 
   const api = {
-    refresh, restore, start, startWorld, finish, swap, swapMe, titleSub, D, bar, svg, hudShow, hudHide, LEGENDS, LV, rec: () => rec,
+    refresh, restore, start, arena: arenaIx, startWorld, finish, swap, swapMe, titleSub, D, bar, svg, hudShow, hudHide, LEGENDS, LV, rec: () => rec,
     setup() { const c = CHL.run; c.t = 0; c.msg = ''; matchTime = c.d.time(c.lv); hudShow(c.d.c); hudTxt = ''; c.d.setup && c.d.setup(c); c.act = c.chan = false; document.body.classList.toggle('chAct', !!c.d.hold); const ba = $h('ic_act'); if (ba) ba.innerHTML = c.d.hold ? svg(c.d.hold).replace('<svg', '<svg class="sv" style="width:36px;height:36px;margin:0"') : ''; hudRender(c); },
     playerAdj(inp) { const c = CHL.run, d = c.d; c.act = !!inp.act; c.chan = false; if (!d.zone || !c.act || P.dead || P.hitT > 0 || P.act) return; const z = d.zone(c); if (!z || !inZone(P, z.x, z.r)) return; c.chan = true; inp.l = inp.r = inp.up = inp.upHold = inp.dash = inp.melee = inp.ranged = inp.special = inp.special2 = inp.special3 = inp.beam = inp.grab = inp.laneBack = inp.laneFront = inp.charge = false; },
     tick(dt) { const c = CHL.run; c.t += dt; c.d.tick && c.d.tick(c, dt); hudAt -= dt; if (hudAt <= 0) { hudAt = .07; hudRender(c); } },

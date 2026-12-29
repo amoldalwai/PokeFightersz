@@ -54,7 +54,7 @@
   // lane pill under each name card: BACK / CENTER / FRONT, plus a dot that is green while both fighters share a lane (direct hits only connect then)
   const lnEl = [null, null], lnKey = ['', ''], lnLast = [null, null], LN = { '-1': 'BACK', 0: 'CENTER', 1: 'FRONT' };
   document.querySelectorAll('#hud .side').forEach((s, i) => { if (i > 1) return; const el = document.createElement('div'); el.className = 'lnp'; el.innerHTML = '<span class="g"><i></i><i></i><i></i></span><span class="t"></span><span class="rc"></span>'; s.appendChild(el); lnEl[i] = el; });
-  const lnStyle = document.createElement('style'); lnStyle.textContent = '.lnp{display:none;position:absolute;top:100%;margin-top:3px;align-items:center;gap:6px;height:20px;padding:0 9px 0 7px;border-radius:11px;background:#0a2263;border:1px solid rgba(150,190,255,.65);color:#fff;font:800 11px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.9px;box-shadow:0 2px 6px rgba(0,0,0,.5);white-space:nowrap}.lnp.on{display:flex}#hud .side.l .lnp{left:6px}#hud .side.r .lnp{right:6px;flex-direction:row-reverse;padding:0 7px 0 9px}'
+  const lnStyle = document.createElement('style'); lnStyle.textContent = '.lnp{display:none;position:absolute;top:100%;margin-top:3px;align-items:center;gap:6px;height:20px;padding:0 9px 0 7px;border-radius:11px;background:rgba(6,10,26,.66);border:1px solid rgba(255,255,255,.18);color:#fff;font:800 11px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.9px;box-shadow:0 2px 6px rgba(0,0,0,.5);white-space:nowrap}.lnp.on{display:flex}#hud .side.l .lnp{left:66px}#hud .side.r .lnp{right:66px;flex-direction:row-reverse;padding:0 7px 0 9px}'
     + '.lnp .g{display:flex;flex-direction:column;align-items:center;gap:2px}.lnp .g i{display:block;height:2px;border-radius:1px;background:rgba(255,255,255,.28)}.lnp .g i:nth-child(1){width:8px}.lnp .g i:nth-child(2){width:11px}.lnp .g i:nth-child(3){width:14px}'
     + '.lnp[data-l="-1"] .g i:nth-child(1),.lnp[data-l="0"] .g i:nth-child(2),.lnp[data-l="1"] .g i:nth-child(3){background:#fff;box-shadow:0 0 4px #fff}.lnp .rc{width:7px;height:7px;border-radius:50%;background:#52e08a;box-shadow:0 0 5px #52e08a}.lnp.no .rc{background:#ff6a6a;box-shadow:0 0 5px #ff6a6a}'
     + 'body.noHud #hud,body.noHud #lowhp,body.noHud #evEdge,body.noHud .combo,body.noHud #wx{display:none!important}.lnp.pop{animation:lnpop .35s ease-out}@keyframes lnpop{0%{transform:scale(1)}35%{transform:scale(1.18);background:#1e47b8}100%{transform:scale(1)}}';
@@ -91,14 +91,9 @@
       s.sp += (Math.abs(f.x - s.x) / Math.max(dt, .001) - s.sp) * .25; s.x = f.x;
       if (!fly && f.z <= 2 && !f.dead && s.sp > 230 && nowMs - s.at > (s.sp > 700 ? 35 : 120)) { s.at = nowMs; puffAt(f.x - f.face * f.w * .25, gy, s.sp > 700 ? 2 : 1, false); }
       if (f.z > s.zmax) s.zmax = f.z;
-      if (s.z > 24 && f.z <= 2 && !fly) { puffAt(f.x, gy, s.zmax > 140 ? 12 : 6, true); if (s.zmax > 140 && !lowQ) FX.cracks.push({ x: f.x, y: gy, t: 0 }); s.zmax = 0; }
+      if (s.z > 24 && f.z <= 2 && !fly) { puffAt(f.x, gy, s.zmax > 140 ? 12 : 6, true); s.zmax = 0; }
       if (f.z <= 2) s.zmax = 0; s.z = f.z;
     });
-    // ground cracks
-    for (let i = FX.cracks.length - 1; i >= 0; i--) {
-      const c = FX.cracks[i]; c.t += dt; const a = 1 - c.t / 1.6; if (a <= 0) { FX.cracks.splice(i, 1); continue; }
-      g.save(); g.strokeStyle = `rgba(30,20,10,${a * .7})`; g.lineWidth = 2; g.beginPath(); for (const sg of [-1, 1]) { let x = c.x, y = c.y; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += sg * (10 + k * 9); y += k % 2 ? 3 : -2; g.lineTo(x, y); } } g.stroke(); g.restore();
-    }
     // dust puffs
     if (FX.puffs.length) { const col = dustCol(); for (let i = FX.puffs.length - 1; i >= 0; i--) { const p = FX.puffs[i]; p.t += dt; if (p.t > p.life) { FX.puffs.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .94; const k = p.t / p.life; g.fillStyle = `rgba(${col},${.7 * (1 - k)})`; g.beginPath(); g.arc(p.x, p.y, p.r * (1 + k * 1.6), 0, 6.283); g.fill(); } }
     // melee swipe arcs: a tapered crescent in the move's type colour during the swing

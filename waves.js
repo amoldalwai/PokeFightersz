@@ -42,7 +42,8 @@
     if (CHL.run && evOn()) { // event arenas: a random one and a new time of day every wave
       const l = EVA.THEMES; setTheme(l[Math.floor(Math.random() * l.length)]); EVA.setWave(CHL.run.w); pickWeather(); pickTod(); updateTint(); flashCol = '255,255,255'; flashT = .2; return;
     }
-    let i; do { i = Math.floor(Math.random() * THEMES.length); } while (i === themeIdx && THEMES.length > 1);
+    let i = CHL.arena(); // an arena chosen on the Challenges screen stays for the whole run
+    if (i < 0) do { i = Math.floor(Math.random() * THEMES.length); } while (i === themeIdx && THEMES.length > 1);
     themeIdx = i; setTheme(THEMES[i]); pickWeather(); pickTod(); updateTint(); flashCol = '255,255,255'; flashT = .2;
   }
   function next(c, skipPerk) {
