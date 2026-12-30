@@ -116,6 +116,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 .btn.blue{background:rgba(60,140,230,.45)}
 #joy{position:absolute;left:26px;bottom:26px;width:160px;height:160px;border-radius:50%;background:rgba(224,120,64,.25);border:3px solid rgba(255,190,150,.45);pointer-events:auto}
 #stick{position:absolute;left:48px;top:48px;width:64px;height:64px;border-radius:50%;background:rgba(240,150,90,.8)}
+#touch .btn,#joy,#stick{will-change:transform} /* own GPU layers; without them touch play drops frames on phones */
 /* overlays and shared buttons */
 .ov{position:absolute;inset:0;background:rgba(10,6,20,.92);display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center}
 .ov.on{display:flex}
@@ -222,7 +223,7 @@ body.mob #practiceUI{display:none}
 .combo b{font-size:50px}.combo i{font-size:18px;margin-left:6px}.combo span{display:block;font-size:14px;color:#fff;font-style:normal;margin-top:2px}
 .combo.pop b{display:inline-block;animation:cpop .18s ease-out}
 @keyframes cpop{from{transform:scale(1.7)}to{transform:scale(1)}}
-.btn::after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.6) calc(var(--cd,0)*1%),transparent 0);pointer-events:none}
+.btn::after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.6) calc(var(--cd,0)*1%),transparent 0);pointer-events:none;opacity:clamp(0,var(--cd,0),1)}
 .btn::before{content:attr(data-cd);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:bold 16px "Courier New",monospace;text-shadow:1px 1px 0 #000,-1px -1px 0 #000;z-index:2;pointer-events:none}
 #ovMain{display:flex;align-items:center;gap:22px}
 #ovL{display:flex;flex-direction:column;align-items:center;width:270px;flex:none}
