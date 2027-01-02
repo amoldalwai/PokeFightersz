@@ -97,7 +97,7 @@ add('water', 'move', 'Rain Veil', 'A small rain cloud gathers over the user and 
   tick: (t, S) => { S.A.tint = ['#58b8ff', .14 * Math.sin(t * 4) ** 2]; },
   f: (g, t) => {
     const k = env(t, .2, .6, 2.2, 2.6), D = domeOf(), cx = D.cx, cy = D.cy, Rx = D.Rx, Ry = D.Ry; if (k <= 0) return; const cly = Math.max(14, cy - Ry - 10);
-    for (let i = 0; i < 7; i++) { const x = cx - Rx * .9 + i * (Rx * 1.8 / 6) + Math.sin(t * .8 + i) * 2, y = cly + Math.sin(i * 1.7) * 3; g.save(); g.globalAlpha = k; disc(g, x, y + 3, 9 - Math.abs(i - 3) * .9, '#3a5a9a'); disc(g, x, y, 8 - Math.abs(i - 3) * .9, i % 2 ? '#6a8ad0' : '#5a7ac0'); g.restore(); }
+    for (let i = 0; i < 7; i++) { const x = cx - Rx * .9 + i * (Rx * 1.8 / 6) + Math.sin(t * .8 + i) * 2, y = cly + Math.sin(i * 1.7) * 3; g.save(); g.globalAlpha = k; SMOG.area(g, x, y + 1, 11, 10, t + i, ['#3a5a9a', '#5a7ac0', '#8aaae0'], k * .9, 5, 4, 7); g.restore(); }
     for (let i = 0; i < 30; i++) { const x = cx - Rx + hash(i) * Rx * 2, y = cly + 8 + ((t * 95 + hash(i + 3) * 70) % Math.max(30, cy - cly - 8)); if (y > cy - 2) continue; g.save(); g.globalAlpha = k * .9; line(g, x, y, x - 1, y + 5, '#c8f0ff', 1); g.restore(); }
     g.save(); g.globalAlpha = k * .8; ell(g, cx, cy, Rx, Ry, '#58b8ff', 2, Math.PI, 6.283); ell(g, cx, cy, Rx - 3, Ry - 3, '#c8f0ff', 1, Math.PI * 1.1, Math.PI * 1.55); g.restore();
     for (let r = 0; r < 2; r++) { const e = ((t * 1.4 + r * .5) % 1); g.save(); g.globalAlpha = k * (1 - e); ell(g, cx, GY - 1, 6 + (Rx - 6) * e, 1 + 3 * e, '#8ad8ff', 1); g.restore(); }
@@ -248,7 +248,7 @@ add('grass', 'move', 'Spore Burst', 'A big mushroom pops up beside the foe, swel
     if (gr > 0) { const h = 26 * gr, cw = 18 * gr, pulse = t > .8 ? Math.sin(t * 40) * 1.5 : 0; px(g, mx - 4, GY - 2 - h, 8, h, '#e8e0b8'); px(g, mx - 4, GY - 2 - h, 2, h, '#c8c098'); for (let y = 0; y < cw * .7; y++) { const w = Math.sqrt(Math.max(0, cw * cw - (y + cw * .3) * (y + cw * .3) * 1.6)) + pulse; px(g, mx - w, GY - 2 - h - y, w * 2, 1, y < 2 ? '#7a1a3a' : '#d8326a'); } for (let i = 0; i < 4; i++) disc(g, mx - cw * .6 + i * cw * .4, GY - 2 - h - cw * .25 - (i % 2) * 3, 2 * gr, '#fff'); }
     if (t > 1.0 && t < 2.4) {
       const e = ph(t, 1.0, 2.2), fd = 1 - ph(t, 1.8, 2.4), cols = ['#ff9ac8', '#ffe84d', '#8aff8a', '#c8a8ff'];
-      for (let i = 0; i < 34; i++) { const h = hash(i + 7), a = h * 6.28, d = (10 + 52 * e) * (.35 + hash(i + 2)); g.save(); g.globalAlpha = fd * .8; disc(g, mx + 8 + Math.cos(a) * d * 1.2 + e * 36, GY - 38 + Math.sin(a) * d * .55 - 20 * e, 2 + hash(i + 5) * 3, cols[i % 4]); g.restore(); }
+      for (let i = 0; i < 34; i++) { const h = hash(i + 7), a = h * 6.28, d = (10 + 52 * e) * (.35 + hash(i + 2)); g.save(); g.globalAlpha = fd * .8; SMOG.puff(g, mx + 8 + Math.cos(a) * d * 1.2 + e * 36, GY - 38 + Math.sin(a) * d * .55 - 20 * e, (2 + hash(i + 5) * 3) * 2, cols[i % 4], '#ffffff', fd * .6); g.restore(); }
       halo(g, TG.x - 14, TG.y - 6, 20 + 20 * e, '#ff9ac8', fd * .6);
     }
     if (t > 1.5) for (let i = 0; i < 3; i++) { const u = ((t - 1.5) * .6 + i / 3) % 1; g.save(); g.globalAlpha = 1 - u; zed(g, TG.x - 4 + i * 8 + Math.sin(u * 6) * 3, TG.y - 40 - u * 30, 4 + i * 2, '#fff'); g.restore(); }
@@ -758,7 +758,7 @@ add('grass', 'move', 'Pollen Cloud', 'A drifting yellow cloud of pollen rolls ov
   tick: (t, S) => { hit(S, t, 1.4, 1.8, 1.4); if (t > 1.0 && t < 2.2) S.T.tint = ['#ffe84d', .22]; },
   f: (g, t) => {
     const u = ph(t, .4, 1.1), k = env(t, .4, .8, 2.0, 2.5), cx = lerp(M.x, TG.x - 8, ease(u)), cy = lerp(M.y - 6, TG.y - 26, ease(u)); if (k <= 0) return;
-    g.save(); g.globalAlpha = k; for (let i = 0; i < 9; i++) { const a = i * .7 + t * .8, r = 14 + 6 * Math.sin(i * 3 + t); disc(g, cx + Math.cos(a) * r, cy + Math.sin(a) * r * .55, 8 - (i % 3) * 1.4, i % 2 ? '#ffe84d' : '#ffd02a'); g.globalAlpha = k * .8; } g.restore();
+    g.save(); g.globalAlpha = k; SMOG.area(g, cx, cy, 28, 19, t, ['#e0a820', '#ffd02a', '#fff08a'], k * .75, 16, 4, 8); g.restore();
     for (let i = 0; i < 26; i++) { const a = t * 2.5 + i * .55, r = 8 + hash(i) * 24 * (u > .99 ? 1 : .3); g.save(); g.globalAlpha = k; px(g, cx + Math.cos(a) * r, cy + Math.sin(a) * r * .6 + (t * 8 + i * 5) % 14, 1, 1, i % 3 ? '#fff6a8' : '#ffb02a'); g.restore(); }
     if (t > 1.4 && t < 1.9) { const e = ph(t, 1.4, 1.9); for (let i = 0; i < 9; i++) { const a = -.5 + i * .13; g.save(); g.globalAlpha = 1 - e; px(g, TG.x + 2 + Math.cos(a) * 34 * e, TG.y - 30 + Math.sin(a) * 20 * e + 8 * e * e, 2, 2, '#e8f8ff'); g.restore(); } star(g, TG.x - 4, TG.y - 28, 10 * (1 - e) + 4, '#fff', 8, 0); }
   } });

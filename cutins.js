@@ -3,10 +3,10 @@
 const CI = (() => {
   'use strict';
   const AS = 'assets/', clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k), easeOut = k => 1 - (1 - k) * (1 - k), ph = (t, a, b) => clamp((t - a) / (b - a)), back = k => { const c = 2.70158; return 1 + c * Math.pow(k - 1, 3) + 1.70158 * Math.pow(k - 1, 2); }, pick = a => a[Math.floor(Math.random() * a.length)], hz = (i, f) => Math.abs(Math.sin(i * 127.1 + f * 311.7) * 43758.5453) % 1;
-  const DEF = { freq: 'on', style: 'random', frame: 'random', push: 'on', hit: 'on', ko: 'on', rf: 'off' };
-  const OK = { freq: ['on', 'off'], style: ['random', 'space', 'ride', 'panels', 'clones', 'card', 'scan', 'eyes'], frame: ['random', 'off', 'bars', 'iris', 'swoosh'], push: ['on', 'off'], hit: ['on', 'off'], ko: ['on', 'off'], rf: ['off', 'on'] };
+  const DEF = { freq: 'two', style: [], frame: 'random', push: 'on', hit: 'on', ko: 'on', rf: 'off' }; // style: the picked ones, none picked = all
+  const OK = { freq: ['two', 'all', 'off'], style: ['random', 'space', 'ride', 'panels', 'clones', 'card', 'scan', 'eyes'], frame: ['random', 'off', 'bars', 'iris', 'swoosh'], push: ['on', 'off'], hit: ['on', 'off'], ko: ['on', 'off'], rf: ['off', 'on'] };
   const O = { ...DEF };
-  try { const s = JSON.parse(localStorage.getItem('pf_ci') || '{}'); for (const k in DEF) if (OK[k].includes(s[k])) O[k] = s[k]; } catch (e) { }
+  try { const s = JSON.parse(localStorage.getItem('pf_ci') || '{}'); for (const k in DEF) if (k !== 'style' && OK[k].includes(s[k])) O[k] = s[k]; O.style = [].concat(s.style || []).filter(v => v !== 'random' && OK.style.includes(v)); } catch (e) { }
   const EMO = { normal: '\u2B50', fire: '\uD83D\uDD25', water: '\uD83D\uDCA7', electric: '\u26A1', grass: '\uD83C\uDF43', ice: '\u2744', fighting: '\uD83D\uDC4A', poison: '\u2620', ground: '\uD83C\uDFDC', flying: '\uD83D\uDD4A', psychic: '\uD83D\uDD2E', bug: '\uD83D\uDC1B', rock: '\u26F0', ghost: '\uD83D\uDC7B', dragon: '\uD83D\uDC09', dark: '\uD83C\uDF11', steel: '\uD83D\uDEE1', fairy: '\u2728' };
   const SRC = (key, n) => ({ front: AS + 'front/' + n + '.gif', hg: AS + 'pose/hg/' + n + '.png', hgb: AS + 'pose/hgb/' + n + '.png', p3: AS + 'pose/p3/' + n + '.png', p4: AS + 'pose/p4/' + n + '.png', ani: AS + 'ani/' + n + '.gif', back: AS + 'pose/back/' + n + '.gif' }[key]);
   const CSS = `
@@ -228,23 +228,30 @@ const CI = (() => {
     cine = { ci: true, id, f, ty: A.ty, cols: colsOf(A.ty), t: 0, dur: q.tgt, grand: null, o: 1, fr }; draw(cine); return true;
   }
   const idle = () => typeof NETG !== 'undefined' && !NETG.on && !lab && !cine;
-  const seen = new Set(); // the moves that already had their cut-in in this match: a move gets it the first time it is used, so nothing is worked out after that
-  function fresh() { seen.clear(); }
+  const seen = new Set(); // the moves that already had their cut-in in this match
+  let left = 2, wait = 0; // 'two' mode: cut-ins still to show this match, and casts to let pass before the next one
+  function fresh() { seen.clear(); left = 2; wait = Math.floor(Math.random() * 5); }
   function cast(f, o, kind, name, cost, a) { // a cast has started: false = the game's own attacker cut-in may play; 'plan' = the cut-in plays right now, before the move's animation; 'none' = nothing
     if (O.freq === 'off') return false;
     if (!idle() || state !== 'fight' || f.noCine || !o || o.hazard || o.dead || !a) return 'none';
-    const key = f.side + ':' + (kind === 'beam' ? 'beam' : a.key); if (seen.has(key)) return 'none'; seen.add(key);
-    let pool = O.style === 'random' ? ['space', 'ride', 'panels', 'clones', 'card', 'eyes'].concat(kind === 'beam' ? ['scan'] : []) : [O.style]; if (O.style === 'scan' && kind !== 'beam') pool = ['space', 'eyes'];
+    const key = f.side + ':' + (kind === 'beam' ? 'beam' : a.key); if (seen.has(key)) return 'none';
+    if (O.freq === 'two') { if (left <= 0) return 'none'; if (wait > 0) { wait--; return 'none'; } }
+    const all = ['space', 'ride', 'panels', 'clones', 'card', 'eyes', 'scan'];
+    let pool = (O.style.length ? O.style : all).filter(x => x !== 'scan' || kind === 'beam'); if (!pool.length) pool = ['space', 'eyes']; // Scan suits only the ultimate
     const id = pick(pool.filter(x => x !== lastId).length ? pool.filter(x => x !== lastId) : pool);
-    if (!begin(id, f, o, name, cost)) return 'none'; lastId = id; return 'plan';
+    if (!begin(id, f, o, name, cost)) return 'none'; lastId = id; seen.add(key); left--; wait = 3 + Math.floor(Math.random() * 7); return 'plan';
   }
   function end() { hideUi(); }
   function push(f) { if (O.push !== 'on' || typeof NETG === 'undefined' || NETG.on || lab || !f) return; pushT = .9; pushX = f.x; }
   function pushStep(dt) { if (pushT <= 0) return 0; pushT = Math.max(0, pushT - dt); const age = .9 - pushT; return ease(clamp(age / .25)) * (1 - ease(clamp((age - .28) / .62))); }
   const warm = {}; // the sprites are kept and decoded ahead of time, so the first cut-in does not wait for them
   function pre(f) { if (O.freq === 'off' || !f || !f.p) return; warm[f.p.name] = ['front', 'hg', 'hgb', 'p3', 'p4', 'back'].map(k => { const im = new Image(); im.src = SRC(k, f.p.name); if (im.decode) im.decode().catch(() => { }); return im; }); }
-  function mark() { document.querySelectorAll('[data-ci]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === O[seg.dataset.ci]))); }
-  function set(k, v) { if (!OK[k] || !OK[k].includes(v)) return; O[k] = v; try { localStorage.setItem('pf_ci', JSON.stringify(O)); } catch (e) { } mark(); }
+  function mark() { document.querySelectorAll('[data-ci]').forEach(seg => seg.querySelectorAll('button').forEach(b => { const k = seg.dataset.ci, v = b.dataset.v; b.classList.toggle('sel', k === 'style' ? (v === 'random' ? !O.style.length : O.style.includes(v)) : v === O[k]); })); }
+  function set(k, v) {
+    if (!OK[k] || !OK[k].includes(v)) return;
+    O[k] = k !== 'style' ? v : v === 'random' ? [] : O.style.includes(v) ? O.style.filter(x => x !== v) : [...O.style, v];
+    try { localStorage.setItem('pf_ci', JSON.stringify(O)); } catch (e) { } mark();
+  }
   function reset() { Object.assign(O, DEF); try { localStorage.removeItem('pf_ci'); } catch (e) { } mark(); }
   function init() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);

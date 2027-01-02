@@ -180,7 +180,7 @@ function buildKit(p) {
   const bc = colsOf(t0);
   const kit = {
     types, atkM, spaM, wt, hp: clamp(650 + p.hp * 4.2, 800, 1500) * 1.7, speed: clamp((190 + p.spe * .75) * 1.2, 255, 400) * (1.06 - .14 * wt), cols: bc, aura: [bc[0], bc[1]],
-    melee: { name: nm(melee), dmg: clamp(24 + best * .22, 30, 52) * atkM, reach: 70, lunge: ['quick-attack', 'take-down', 'double-edge', 'skull-bash'].includes(melee) ? 760 : 560, type: mv(melee).type || 'normal', acc: fixAcc(mv(melee).acc), sta: clamp(6 + best * .14, 9, 20), icon: 'boxing-glove' },
+    melee: { name: nm(melee), dmg: clamp(24 + best * .22, 30, 52) * atkM, reach: 40, lunge: ['quick-attack', 'take-down', 'double-edge', 'skull-bash'].includes(melee) ? 760 : 560, type: mv(melee).type || 'normal', acc: fixAcc(mv(melee).acc), sta: clamp(6 + best * .14, 9, 20), icon: 'boxing-glove' },
     ranged: { name: nm(rn), kind: rd[0], n: rd[1], dmg: rd[2] * spaM, cost: 6 + rd[1] * 2, cool: rd[5], speed: rd[3], r: rd[4], cols: colsOf(rType), type: rType, acc: fixAcc(mv(rn).acc), sta: clamp(5 + rd[1] * rd[2] * .09, 8, 18), icon: MOVE_GI.ra[nm(rn)] || TYPE_ICON[rType] },
     specials, pool, beam: { name: beamName, dmg: 46 * spaM, cols: ['#ffffff', bc[0], bc[1]], type: t0, sta: 90, icon: 'creation' },
   };
@@ -441,6 +441,7 @@ function makeProcBackground() {
 procBg = makeProcBackground();
 function setTheme(t) {
   curTheme = t; makeProps(); bgDirty = true;
+  if (t.custom && t.v === 2) { curBg = procBg; MYMAPS.source(t).then(src => { if (curTheme === t) { curBg = src; bgDirty = true; } }).catch(() => { }); return; }
   if (t.custom) { if (t.img) curBg = t.img; else { curBg = procBg; const im = new Image(); im.onload = () => { t.img = im; if (curTheme === t) { curBg = im; bgDirty = true; } }; im.src = t.url; } return; }
   if (t.proc) { curBg = procBg; return; }
   const im = new Image(); im.onload = () => { if (curTheme === t) { curBg = im; bgDirty = true; } }; im.src = 'assets/bg/' + t.file; curBg = procBg;
@@ -493,6 +494,7 @@ function padDraw(img) { // a small blurred copy of the arena sits under the worl
 function drawBg(camX) {
   if (viewDirty) { viewDirty = false; bgTier = -1; } // the view changed width: the background bitmap is rebuilt
   const g = bgCtx, img = curBg || procBg; padDraw(img);
+  const mine = curTheme.v === 2 && img !== procBg; if (mine && curTheme.gif && MYMAPS.tick(curTheme)) bgDirty = true; // a new GIF frame
   const need = 0, tier = 0; // the background sits outside the zooming world, so it never needs margins
   if (bgTier !== tier) setBgExt(tier);
   if (!bgDirty && Math.abs(camX - bgCam) < .75 && now - bgAt < (curTheme.ev ? (lowQ ? .1 : .066) : .12)) return; // the background only needs redrawing when the camera moved (event arenas have a moving sky, so a little more often)
@@ -501,7 +503,7 @@ function drawBg(camX) {
   g.setTransform(bs, 0, 0, bs, mx * bs, mt * bs); g.clearRect(-mx, -mt, W + 2 * mx, H + mt + mb);
   g.imageSmoothingEnabled = img !== procBg;
   const w = Math.round(img.width * H / img.height), off = Math.floor(camX * .55);
-  if (curTheme.ev && window.EVA) EVA.draw(g, camX, mx, mt, mb, img, procBg); else
+  if (mine) MYMAPS.draw(g, curTheme, W, camX, img); else if (curTheme.ev && window.EVA) EVA.draw(g, camX, mx, mt, mb, img, procBg); else
   for (let i = Math.floor((off - mx) / w); i * w - off < W + mx; i++) {
     const x = i * w - off, flip = ((i % 2) + 2) % 2;
     g.save(); if (flip) { g.translate(x + w, 0); g.scale(-1, 1); } else g.translate(x, 0);
@@ -678,8 +680,9 @@ const POSE_ORIENT = { front: -1, atk: -1, hurt: -1, back: 1, bcut: 1, fly: -1, h
 const POSE_K = { front: 1, back: 1, bcut: 1, atk: 1, hurt: .96, fly: 1, hg: 1, fr: 1, hgb: 1, frb: 1 };
 for (let i = 0; i < 120; i++) { POSE_ORIENT['x' + i] = -1; POSE_K['x' + i] = 1; } // x0, x1 ...: the extra sprites of a Pokemon (data/extrasprites.js, assets/xs), all looking left
 const isXs = k => k.charCodeAt(0) === 120;
-for (let i = 0; i < 9; i++) { POSE_ORIENT['w' + i] = -1; POSE_K['w' + i] = 1; } // w0..w8: the walk frames of a Pokemon (data/walk.js, the same files as the extra sprites): up to three sets of three, one set cycled A-B-C-B while it walks
-const isWk = k => k.charCodeAt(0) === 119;
+for (let i = 0; i < 30; i++) { POSE_ORIENT['w' + i] = -1; POSE_K['w' + i] = 1; } // walk frames: w0..w8 are the game's sets (data/walk.js, the same files as the extra sprites), w15.. are the player's own; one set is cycled A-B-C-B per walk
+for (let i = 0; i < 200; i++) { POSE_ORIENT['u' + i] = -1; POSE_K['u' + i] = 1; } // u0..u199: frames of the player's own animations (sorter), every action but walk
+const isWk = k => k.charCodeAt(0) === 119 || k.charCodeAt(0) === 117; // walk and own-animation frames swap cleanly, without crossfade or pop
 let flyGround = true; try { flyGround = localStorage.getItem('pf_fg') !== '0'; } catch (e) { } // setting: flying types walk on the ground instead of taking off (single player only, it changes the simulation)
 function walkChoose(p) { // every walk set of this Pokemon as [{k, m, s, g}] (g = set number; 2D only; a set with a sprite you rejected in the sorter is left out)
   if (spriteStyle !== 'bw' || typeof WALK === 'undefined' || typeof XS === 'undefined') return [];
@@ -709,17 +712,44 @@ const xyUrls = p => { // 3D: animated front and back (the back is also the cut-o
   return u;
 };
 const poseUrls = p => spriteStyle === 'xy' ? xyUrls(p) : { front: spriteUrl(p), back: `assets/pose/back/${p.name}.gif`, atk: `assets/pose/p4/${p.name}.png`, hurt: `assets/pose/p3/${p.name}.png`, hg: `assets/pose/hg/${p.name}.png`, hgb: `assets/pose/hgb/${p.name}.png`, fr: `assets/pose/${p.id > 151 ? 'hg' : 'fr'}/${p.name}.png`, frb: `assets/pose/${p.id > 151 ? 'hgb' : 'frb'}/${p.name}.png`, ...(FLY_POSE.has(p.id) ? { fly: `assets/pose/fly/${p.name}.png` } : {}) };
+async function loadMine(p, an) { // the frames of the player's own animations for this Pokemon, cropped and mirrored as edited
+  const out = { urls: {}, imgs: {}, walk: [], rows: [], keys: {} }, next = { u: 0, w: 15 };
+  for (const role of SORT.roles) {
+    const pre = role === 'walk' ? 'w' : 'u', sets = out.keys[role] = [];
+    for (const set of an[role]) {
+      const keys = [];
+      for (const fr of set.slice(0, 5)) {
+        const src = await loadImg(SORT.url(p.name, fr.s)); if (!src.naturalWidth) continue;
+        let b, url; try { b = SORT.bake(src, fr); url = b.c.toDataURL(); } catch (e) { continue; }
+        const k = pre + next[pre]++; out.urls[k] = url; out.imgs[k] = await loadImg(url); keys.push(k); (role === 'walk' ? out.walk : out.rows).push({ k, m: b.m, s: fr.s, g: role === 'walk' ? sets.length + 10 : sets.length, adj: { ...fr, fx: an.opt[role].fx } });
+      }
+      if (keys.length) sets.push(keys);
+    }
+  }
+  return out;
+}
+async function mirrorFlipped(p, urls, imgs, xs, wk) { // sprites marked in the sorter as facing the wrong way
+  const fl = SORT.flips(p.name), id = { hg: 'o:hg', hgb: 'o:hgb', atk: 'o:p4', hurt: 'o:p3', fr: 'o:fr', frb: 'o:frb', fly: 'o:fly' }; for (const r of [...xs, ...wk]) id[r.k] = r.s;
+  for (const k in id) {
+    const im = imgs[k]; if (!fl[id[k]] || !im || !im.naturalWidth) continue;
+    try { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = im.naturalWidth; c.height = im.naturalHeight; g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(im, 0, 0); urls[k] = c.toDataURL(); imgs[k] = await loadImg(urls[k]); } catch (e) { }
+  }
+}
 async function loadPoses(p) {
-  const urls = poseUrls(p), imgs = {}, xsel = xsChoose(p), wsel = walkChoose(p); xsel.forEach((r, i) => { urls['x' + i] = `assets/xs/${p.name}/${r[0]}.webp`; }); wsel.forEach(r => { urls[r.k] = `assets/xs/${p.name}/${r.s}.webp`; });
+  const an = spriteStyle === 'bw' && typeof SORT !== 'undefined' ? SORT.anims(p.name) : null;
+  const urls = poseUrls(p), imgs = {}, xsel = xsChoose(p), wsel = an && (an.walk.length ? !an.keep.walk : an.noWalk) ? [] : walkChoose(p); xsel.forEach((r, i) => { urls['x' + i] = `assets/xs/${p.name}/${r[0]}.webp`; }); wsel.forEach(r => { urls[r.k] = `assets/xs/${p.name}/${r.s}.webp`; });
   await Promise.all(Object.keys(urls).filter(k => k !== 'bcut').map(async k => { imgs[k] = await loadImg(urls[k]); }));
   const xs = []; xsel.forEach((r, i) => { const k = 'x' + i; if (imgs[k].naturalWidth) xs.push({ k, m: r[1], s: r[0] }); else { delete imgs[k]; delete urls[k]; } }); // a sprite that failed to load is skipped
   let wk = wsel; for (const g of [...new Set(wk.map(r => r.g))]) if (wk.some(r => r.g === g && !imgs[r.k].naturalWidth)) { for (const r of wk.filter(x => x.g === g)) { delete imgs[r.k]; delete urls[r.k]; } wk = wk.filter(r => r.g !== g); } // all three frames of a set or none
   if (urls.bcut) imgs.bcut = imgs.back;
   if (spriteStyle === 'xy' && !imgs.front.naturalWidth) { const keep = spriteStyle; spriteStyle = 'bw'; const s2 = await loadPoses(p); spriteStyle = keep; return s2; } // no 3D model: use the 2D poses
   if (spriteStyle === 'xy') for (const k of Object.keys(imgs)) if (k !== 'front' && !imgs[k].naturalWidth) { delete imgs[k]; delete urls[k]; } // a pose that failed to load is skipped (the front stands in)
+  if (typeof SORT !== 'undefined') await mirrorFlipped(p, urls, imgs, xs, wk);
   let anim = null; // the Black/White animations as frame sheets, so they can follow the action
   if (ANIM2D && spriteStyle === 'bw' && typeof BWA !== 'undefined' && BWA[p.id] && !STAND_FRONT.has(p.id)) { anim = {}; await Promise.all(['front', 'back'].map(async k => { anim[k] = { info: BWA[p.id][k], img: await loadImg(`assets/bwa/${p.name}_${k}.png`) }; })); }
-  return { urls, imgs, anim, xs, wk, ax: await loadAnims(p) };
+  let my = null, myKeys = null;
+  if (an) { const mine = await loadMine(p, an); Object.assign(urls, mine.urls); Object.assign(imgs, mine.imgs); my = mine.rows; const plainWalk = !!(an.keep.walk && mine.walk.length && !wk.length); if (mine.walk.length) wk = [...mine.walk, ...(an.keep.walk ? wk : [])]; myKeys = { ...mine.keys, plainWalk, keep: an.keep, opt: an.opt, breathe: an.breathe, noFront: an.noFront, noBack: an.noBack }; }
+  return { urls, imgs, anim, xs, wk, my, myKeys, ax: await loadAnims(p) };
 }
 const ANIM_DIR = { h: 'hgss', p: 'plat', d: 'dp', e: 'em', b: 'emb' };
 async function loadAnims(p) { // the animated sheets of one Pokemon (a few small WebP files); in 3D only the sets that have the same build as the 3D model
@@ -793,7 +823,7 @@ function makeFighter(p, side, isAI, hpMul, set) {
     if (pf && pf.f) boxes.front = { w: nw * scale / pf.f, h: dh / pf.f };
     const frontSheet = anim && anim.front, frontVisible = spriteStyle === 'bw' ? visiblePoseMetrics(frontSheet ? frontSheet.img : im, frontSheet && frontSheet.info) : null;
     for (const k in set.imgs) if (k !== 'front' && !isXs(k) && !isWk(k)) { const m = set.imgs[k], mh = m.naturalHeight || 40, mw = m.naturalWidth || 40, sheet = anim && anim[k], visible = frontVisible && k !== 'hgb' && k !== 'frb' ? visiblePoseMetrics(sheet ? sheet.img : m, sheet && sheet.info) : null; let h = dh * POSE_K[k] * xySize(pf, k), s = h / mh; if (mw * s > 300) { s = 300 / mw; h = mh * s; } if (visible) { const hr = visible.height * h / (frontVisible.height * dh), ar = visible.area * mw * s * h / (frontVisible.area * w * dh), adjustment = clamp(Math.exp(-(Math.log(hr) + 2 * Math.log(ar)) / 5), .85, 1.15); h *= adjustment; s = Math.min(h / mh, 300 / mw); h = mh * s; } boxes[k] = { w: mw * s, h }; }
-    if (set.xs) { const fv = frontVisible || (spriteStyle === 'xy' ? visiblePoseMetrics(set.imgs.front, null) : null), A = fv ? fv.area * boxes.front.w * boxes.front.h : 0; for (const { k, m } of set.xs.concat(set.wk || [])) { const im = set.imgs[k], iw = im.naturalWidth, ih = im.naturalHeight; let s = A ? Math.sqrt(A / m) : dh * .9 / ih; s = Math.min(s, dh * 1.4 / ih, 300 / iw); boxes[k] = { w: iw * s, h: ih * s }; if (isXs(k)) xkeys.push(k); } } // extra sprites: the same visible body mass as the front, trimmed so the feet sit on the ground line
+    if (set.xs) { const fv = frontVisible || (spriteStyle === 'xy' ? visiblePoseMetrics(set.imgs.front, null) : null), A = fv ? fv.area * boxes.front.w * boxes.front.h : 0; for (const { k, m, adj } of set.xs.concat(set.wk || [], set.my || [])) { const im = set.imgs[k], iw = im.naturalWidth, ih = im.naturalHeight; let s = A ? Math.sqrt(A / m) : dh * .9 / ih; s = Math.min(s, dh * 1.4 / ih, 300 / iw); const z = adj ? adj.k : 1; boxes[k] = { w: iw * s * z, h: ih * s * z, adj }; if (isXs(k)) xkeys.push(k); } } // extra sprites: the same visible body mass as the front, trimmed so the feet sit on the ground line
   }
   const ax = {}; document.querySelectorAll(`canvas[data-x="${side}"]`).forEach(c => c.remove()); // animated sprites: scaled so the resting body has the same height as the hit box, feet on the ground line, canvas wide enough for the motion
   if (set.ax && !pm) for (const k in set.ax) {
@@ -809,7 +839,7 @@ function makeFighter(p, side, isAI, hpMul, set) {
   for (const sid in stags) { const k = sid.startsWith('o:') ? SORT.ownKey(sid) : ((set.xs || []).find(x => x.s === sid) || {}).k; if (k && boxes[k]) { xt[k] = stags[sid]; tagN++; } }
   return {
     p, id: p.id, kit, body: BODY.of(p), side, isAI, x: WORLD_W / 2 + side * 340, z: 0, vz: 0, vx: 0, face: -side, hp: kit.hp * hpMul, maxhp: kit.hp * hpMul, ki: isAI ? 20 : 30, sta: 20, stored: 0, fullT: 0, staDelay: 0, warnT: 0, dashCool: 0, cineCool: 0, shiny: false, effAt: -9, nh,
-    poses: set.urls || {}, set, cm, ax, vimg: (!pm && set.imgs && set.imgs.front) || null, boxes, xk: xkeys, wks: walkSets(set.wk), wkI: -1, wkOn: false, wkT: 0, wkDir: 0, xt, tagN, pmd, curPose: 'front', popT: 0, idleT: 0, lane: 0, lp: 0, laneCool: 0, hpTrail: kit.hp * hpMul, alertT: 0, alertLen: 0, guardAge: 9, gPrev: false, comboN: 0, comboT: -9, evT: -9,
+    poses: set.urls || {}, set, cm, ax, vimg: (!pm && set.imgs && set.imgs.front) || null, boxes, my: set.myKeys || null, xk: xkeys, wks: set.myKeys && set.myKeys.plainWalk ? [...walkSets(set.wk), []] : walkSets(set.wk), wkI: -1, wkOn: false, wkT: 0, wkDir: 0, xt, tagN, pmd, curPose: 'front', popT: 0, idleT: 0, lane: 0, lp: 0, laneCool: 0, hpTrail: kit.hp * hpMul, alertT: 0, alertLen: 0, guardAge: 9, gPrev: false, comboN: 0, comboT: -9, evT: -9,
     hover, air: false, toss: 0, tossV: 0, bmN: 0, bmMax: beamCap(p), sqT: 0, laneRate: 1, liftBase: clamp(115 - dh * .3, 55, 95), lift: 0, hitBig: false, alt: 0, dPrev: false, smash: false, grabLift: 0, carriedT: 0, slamK: 0,
     w, h: dh, act: null, hitT: 0, kvx: 0, flash: 0, guarding: false, charging: false, cool: { ranged: 0, s0: 0, s1: 0, s2: 0, beam: 0 }, mult: 1, dead: false, deadT: 0, specs: specsFor(p, isAI), shieldT: 0, counterT: 0, debT: 0, bindT: 0, pinT: 0, defT: 0, armorT: 0, hoverZ: 0, flatT: 0, sinkK: 0, sinkOn: false,
     el: $((pmd || anim ? 'cv' : 'img') + (side < 0 ? 'A' : 'B')), anim, imgs: set.imgs, ai: { t: .6, mode: 'idle', plan: null, pulse: null, persona: personaFor(kit.types) }, inv: 0, sleepT: 0, freezeT: 0, poisonT: 0, slowT: 0, buffT: 0, fade: 1, under: false,
@@ -853,7 +883,7 @@ function prepFighters(list) {
 }
 function resetField() {
   jfx = []; kick = 0; bclash = null; $('tug').classList.remove('on'); $('tapBtn').classList.remove('on'); $('bars').classList.remove('on'); tmClear(); if (SPV) SPV.reset(); for (const f of FS()) if (f) { f.spinT = 0; f.shockT = f.shockImm = f.shock = 0; f.shkLog = null; f.flyBack = null; f.braceT = 0; f.braceP = null; f.cutN = 0; f.cutAt = -99; if (f.ai) f.ai.seq = null; } projectiles = []; vines = []; beams = []; waves = []; rocks = []; zones = []; strikes = []; booms = []; cracks = []; sparks = []; floaters = []; rings = []; puffs = []; pillars = []; popups = []; decals = []; hazards = []; pickups = []; impacts = []; clashes = []; clashT = 0; hzT = rnd(14, 20); pkT = rnd(20, 55); pkDone = false; washA = 0; VAR.reset();
-  matchTime = trialRun ? PROG.TRIAL_SECS : bestOf > 1 && !practice ? 120 : 180; shake = 0; freeze = 0; winner = null; introT = 0; overT = 0; camX = clamp(WORLD_W / 2 - W / 2, 0, WORLD_W - W); flashT = 0; cine = null; slowT = 0; camZ = 1; punch = 0; $('cine').classList.remove('on'); typeof CI !== 'undefined' && CI.hide(); $('mvbA').classList.remove('on'); $('mvbB').classList.remove('on');
+  matchTime = trialRun ? PROG.TRIAL_SECS : bestOf > 1 && !practice ? 120 : 180; shake = 0; freeze = 0; winner = null; introT = 0; overT = 0; camX = clamp(WORLD_W / 2 - W / 2, 0, WORLD_W - W); flashT = 0; cine = null; slowT = 0; camZ = 1; punch = 0; $('cine').classList.remove('on'); typeof CI !== 'undefined' && CI.hide(); MN.clear();
 }
 // best of 3: after each knockout the fighters are reset and the next round starts without leaving the arena
 function updatePips() {
@@ -943,7 +973,7 @@ function drawClouds(g) { // slow background clouds that drift at their own speed
   g.restore();
 }
 let camPref = 'normal'; try { const v = localStorage.getItem('pf_zoom'); if (v === 'wide' || v === 'close' || v === 'auto') camPref = v; } catch (e) { }
-const camBase = () => camPref === 'wide' ? .85 : camPref === 'close' ? 1.3 : camPref === 'auto' ? clamp(144 / (Math.max(P.h, E.h) * CH / H), 1, 1.6) : 1; // Auto brings the taller fighter up to about 30% of the screen height, so tiny Pokémon are not lost
+const camBase = () => { const z = window.MYMAPS && curTheme && MYMAPS.zoomOf(curTheme) || camPref; return z === 'wide' ? .85 : z === 'close' ? 1.3 : z === 'auto' ? clamp(144 / (Math.max(P.h, E.h) * CH / H), 1, 1.6) : 1; }; // a map's own zoom wins over the setting. Auto brings the taller fighter up to about 30% of the screen height, so tiny Pokémon are not lost
 function setZoom(v) { camPref = v; try { localStorage.setItem('pf_zoom', v); } catch (e) { } document.querySelectorAll('.zmchip').forEach(b => b.classList.toggle('sel', b.dataset.z === v)); }
 function setBal(v) { balanced = !!v; try { localStorage.setItem('pf_bal', balanced ? '1' : '0'); } catch (e) { } document.querySelectorAll('.balchip').forEach(b => b.classList.toggle('sel', (b.dataset.b === '1') === balanced)); }
 function setRounds(n) { bestOf = n; try { localStorage.setItem('pf_rounds', String(n)); } catch (e) { } document.querySelectorAll('.rndchip').forEach(b => b.classList.toggle('sel', +b.dataset.r === n)); }
@@ -1091,7 +1121,7 @@ function typeHit(x, y, ty, n) { // sparks in the move's own colours
   rings.push({ x, y, t: 0, col: c[1] });
 }
 const MV_TYI = { fire: 'fire', water: 'water', electric: 'flash', grass: 'leaf', ice: 'snowflake', fighting: 'boxing-glove', poison: 'skull-crossbones', ground: 'terrain', flying: 'weather-windy', psychic: 'flare', bug: 'bug', rock: 'diamond-stone', ghost: 'ghost', dragon: 'star-four-points', dark: 'weather-night', steel: 'shield', fairy: 'star-four-points', normal: 'paw' };
-function moveBanner(f, name, ty, icon) { // a round badge slides in beside the caster on every special: type-coloured disc, the move's icon, a type pip and the name
+function moveBanner(f, name, ty, icon) { // a round badge slides in beside the caster: type-coloured disc, the move's icon, a type pip and the name
   const el = $(f === P ? 'mvbA' : 'mvbB'), c = colsOf(ty); el.style.setProperty('--c1', c[0]); el.style.setProperty('--c2', c[1]);
   el.innerHTML = `<div class="disc"><div class="i">${ico(icon || 'star-four-points')}</div></div><div class="dot">${ico(MV_TYI[ty] || 'star-four-points')}</div><div class="rb">${name.toUpperCase()}</div>`;
   el.classList.remove('on'); el.classList.remove('ab'); void el.offsetWidth; el.classList.add('on');
@@ -1110,19 +1140,84 @@ function statusFx(f, dt) {
   if (f.burnT > 0 && Math.random() < dt * 16) sparks.push({ x: rx(), y: cy + f.h * .3, vx: rnd(-20, 20), vy: rnd(-170, -100), t: 0, life: .45, col: Math.random() < .5 ? '#ff7a1a' : '#ffd34d', size: rnd(3, 5) });
   if (f.confT > 0 && Math.random() < dt * 14) sparks.push({ x: f.x + Math.cos(now * 9) * 26, y: top - 4 + Math.sin(now * 9) * 7, vx: 0, vy: 0, t: 0, life: .15, col: '#ffe066', size: 5 });
 }
-function puff(x, y, n, col = 'rgba(230,200,150,.6)', spread = 60) { for (let i = 0; i < n; i++) puffs.push({ x: x + rnd(-spread, spread) * .3, y, vx: rnd(-spread, spread), vy: rnd(-40, -10), t: 0, life: rnd(.35, .6), r: rnd(6, 14), col }); }
+function puff(x, y, n, col = 'rgba(230,200,150,.6)', spread = 60) { for (let i = 0; i < n; i++) puffs.push({ x: x + rnd(-spread, spread) * .3, y, vx: rnd(-spread, spread), vy: rnd(-40, -10), t: 0, life: rnd(.35, .6), r: rnd(6, 14), col, dust: 1 }); }
+// ---- ground shadow and dust: pictures made once, so each one is a single drawImage
+const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+let dustStyle = 'soft'; try { if (localStorage.getItem('pf_dust') === 'pixel') dustStyle = 'pixel'; } catch (e) { }
+function setDust(v) { dustStyle = v === 'pixel' ? 'pixel' : 'soft'; try { localStorage.setItem('pf_dust', dustStyle); } catch (e) { } document.querySelectorAll('.dustchip').forEach(b => b.classList.toggle('sel', b.dataset.v === dustStyle)); }
+document.querySelectorAll('.dustchip').forEach(b => b.onclick = () => setDust(b.dataset.v)); setDust(dustStyle);
+const SHADOW = (() => { // a circle seen in perspective, darkest at the back
+  const c = makeCanvas(128, 48), g = c.getContext('2d'); g.translate(64, 24); g.scale(1, 22 / 62);
+  const r = g.createRadialGradient(0, -20, 0, 0, 0, 62); r.addColorStop(0, 'rgba(8,4,0,.72)'); r.addColorStop(.7, 'rgba(8,4,0,.52)'); r.addColorStop(.84, 'rgba(8,4,0,.34)'); r.addColorStop(1, 'rgba(8,4,0,0)');
+  g.fillStyle = r; g.beginPath(); g.arc(0, 0, 62, 0, 6.283); g.fill(); return c;
+})();
+const FEET = new WeakMap(), NO_FEET = { lift: 0, lo: .15, hi: .85 };
+function feetOf(f, pose) { // where the lowest pixels of a pose are, as fractions of its picture
+  const s = f.anim && f.anim[pose], im = s ? s.img : f.imgs && f.imgs[pose];
+  if (!im || !im.naturalWidth) return NO_FEET;
+  let v = FEET.get(im); if (v) return v; v = NO_FEET;
+  try {
+    const W = 48, H = 64, g = makeCanvas(W, H).getContext('2d', { willReadFrequently: true });
+    g.drawImage(im, 0, 0, s ? s.info.w : im.naturalWidth, s ? s.info.h : im.naturalHeight, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data, on = (x, y) => d[(y * W + x) * 4 + 3] > 90;
+    const inRow = y => { for (let x = 0; x < W; x++) if (on(x, y)) return true; return false; };
+    let bottom = H - 1; while (bottom > 0 && !inRow(bottom)) bottom--;
+    let lo = W, hi = 0; for (let y = bottom; y > bottom - 5 && y >= 0; y--) for (let x = 0; x < W; x++) if (on(x, y)) { lo = Math.min(lo, x); hi = Math.max(hi, x + 1); }
+    if (hi > lo) v = { lift: (H - 1 - bottom) / H, lo: lo / W, hi: hi / W };
+  } catch (e) { }
+  FEET.set(im, v); return v;
+}
+function drawShadow(g, f) { // the fighter stands inside it: most of the circle lies behind the feet
+  const up = f.z + f.lift, al = Math.max(0, 1 - up / 260) * (f.under ? 0 : f.fade); if (!(al > 0)) return;
+  const pose = f.posNow || 'front', box = f.boxes[pose] || f.boxes.front, base = feetOf(f, 'front');
+  const pad = up > 8 ? 0 : feetOf(f, pose).lift * box.h; f.shPad = f.shPad === undefined ? pad : f.shPad + (pad - f.shPad) * .2; // empty space under the feet of this pose
+  const k = Math.max(.35, 1 - up / 300) * (1 + f.lp * .14), w = clamp((base.hi - base.lo) * f.boxes.front.w * 1.3, f.w * .9, f.w * 1.25) * k, h = w * .28;
+  g.globalAlpha = al; g.drawImage(SHADOW, f.x - w / 2, GROUND + laneY(f) - f.shPad * k - h * .74, w, h); g.globalAlpha = 1;
+}
+const DUSTPIC = new Map();
+const dustShade = (c, k) => c.slice(0, 3).map(v => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))).join(',');
+function softCloud(col) {
+  const c = makeCanvas(96, 64), g = c.getContext('2d');
+  for (const [x, y, r, k] of [[26, 42, 20, -.12], [68, 44, 19, -.12], [48, 34, 25, .05], [36, 31, 17, .3], [60, 27, 16, .35], [48, 46, 18, -.05]]) {
+    const gr = g.createRadialGradient(x, y - 3, 0, x, y, r), s = dustShade(col, k); gr.addColorStop(0, `rgb(${s})`); gr.addColorStop(.6, `rgba(${s},.75)`); gr.addColorStop(1, `rgba(${s},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+  }
+  return c;
+}
+function pixelPuff(col) { // four frames (a lump, a full puff, breaking up, specks), cut to their pixels
+  return [[[8, 10, 3], [12, 10, 2.5]], [[6, 9, 3.5], [11, 7, 4.5], [16, 9, 3.5], [11, 10, 3.5]], [[4, 8, 3], [10, 5, 3], [17, 8, 3], [12, 10, 2]], [[3, 6, 1.5], [9, 3, 1], [15, 4, 1.5], [19, 9, 1], [7, 10, 1]]].map(lumps => {
+    const c = makeCanvas(22, 14), g = c.getContext('2d'), inside = (x, y) => lumps.some(([cx, cy, r]) => (x + .5 - cx) ** 2 + (y + .5 - cy) ** 2 <= r * r);
+    let x0 = 22, y0 = 14, x1 = 0, y1 = 0;
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 22; x++) {
+      if (!inside(x, y)) continue;
+      g.fillStyle = `rgb(${dustShade(col, !inside(x, y + 1) || y === 11 ? -.38 : !inside(x, y - 1) || !inside(x - 1, y - 1) ? .55 : .08)})`; g.fillRect(x, y, 1, 1);
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1);
+    }
+    const big = makeCanvas((x1 - x0) * 2, (y1 - y0) * 2), b = big.getContext('2d'); b.imageSmoothingEnabled = false; b.drawImage(c, x0, y0, x1 - x0, y1 - y0, 0, 0, big.width, big.height);
+    return { c: big, ox: (x0 - 11) * 2, oy: (y0 - 11) * 2 };
+  });
+}
+function drawDust(g, p, col) {
+  let d = DUSTPIC.get(col); if (!d) { const c = col.match(/[\d.]+/g).map(Number); DUSTPIC.set(col, d = { a: Math.min(1, (c.length > 3 ? c[3] : 1) / .6), col: c }); }
+  const u = Math.min(1, p.t / p.life);
+  if (dustStyle === 'pixel') { const fr = (d.pixel || (d.pixel = pixelPuff(d.col)))[Math.min(3, u * 4 | 0)]; g.globalAlpha = d.a * (u < .6 ? .95 : .95 * (1 - u) / .4); g.drawImage(fr.c, Math.round(p.x) + fr.ox, Math.round(p.y) + fr.oy); }
+  else { const w = p.r * (2.6 + 3 * Math.sqrt(u)), h = w * (.62 - .16 * u); g.globalAlpha = .85 * d.a * (1 - u * u); g.drawImage(d.soft || (d.soft = softCloud(d.col)), p.x - w / 2, p.y - h * .72, w, h); }
+  g.globalAlpha = 1;
+}
 function boom(x, y, r, col, big = 20, ly = 0) {
   booms.push({ x, y, r, t: 0, dur: .55, col }); shake = Math.max(shake, big); sfx('boom'); flashT = Math.max(flashT, .1); if (y > GROUND - 130) { addDecal(x, r, col, ly); if (r >= 150) IMPACT.add('crack', x, { ly }); }
   for (let i = 0; i < 18; i++) { const a = rnd(0, 6.283), s = rnd(120, 520); sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, t: 0, life: rnd(.4, .8), col: i % 2 ? '#ffd34d' : col, size: rnd(3, 6) }); }
 }
-function aoe(att, x, y, r, dmg, knock, big, status, ty) {
-  if (!FFA()) return aoeOne(att, other(att), x, y, r, dmg, knock, big, status, ty);
-  let res = false; const L = foesOf(att); for (let i = 0; i < L.length; i++) { const ok = aoeOne(att, L[i], x, y, r, dmg, knock, big, status, ty); if (i === 0) res = ok; } return res; // what the caller sees is the chosen foe
+const inSpan = (win, b) => !win || (b.x2 >= win[0] && b.x1 <= win[1]);
+const jumped = (o, y) => o.hitT <= 0 && !(o.bindT > 0) && Math.abs(center(o).y - y) > o.h * .45 + 20; // a foe free to move has left the height an aimed attack locked on to
+function aoe(att, x, y, r, dmg, knock, big, status, ty, win) {
+  if (!FFA()) return aoeOne(att, other(att), x, y, r, dmg, knock, big, status, ty, win);
+  let res = false; const L = foesOf(att); for (let i = 0; i < L.length; i++) { const ok = aoeOne(att, L[i], x, y, r, dmg, knock, big, status, ty, win); if (i === 0) res = ok; } return res; // what the caller sees is the chosen foe
 }
-function aoeOne(att, t, x, y, r, dmg, knock, big, status, ty) {
+function aoeOne(att, t, x, y, r, dmg, knock, big, status, ty, win) {
   if (t.dead) return false;
   if (Math.abs(att.lp - t.lp) > 1.2) return false; // the far depth lane is out of reach
-  if (!circleRect(x, y, r, body(t))) return false;
+  if (!circleRect(x, y, r, body(t)) || !inSpan(win, body(t))) return false;
   const c = center(t);
   const ok = damage(att, t, dmg, Math.sign(c.x - x || att.face) * knock, { x: clamp(c.x, x - r, x + r), y: c.y }, big, ty);
   if (ok && status) applyStatus(t, status, true, att);
@@ -1136,10 +1231,13 @@ function fightStart() { // the fighters spawn in and say their opening line
   P.spawnT = E.spawnT = .35; say(P, 'open', 0, 1); say(E, 'open', .35, 1); if (typeof CI !== 'undefined') { CI.pre(P); CI.pre(E); }
 }
 function setAbil(f, ab) { f.abBase = ab; f.abOff = { name: ab.name }; f.ability = f.abOff; f.abT = 0; f.abUsed = false; } // the effects only run while the burst lasts
-function abilityBanner(f, name) { // the special-move badge slides in with an ABILITY ribbon
+function abilityBadge(f, name) { // the special-move badge slides in with an ABILITY ribbon
   const el = $(f === P ? 'mvbA' : 'mvbB'), ty = f.kit.types[0], c = colsOf(ty); el.style.setProperty('--c1', c[0]); el.style.setProperty('--c2', c[1]);
   el.innerHTML = `<span class="tg">ABILITY</span><div class="disc"><div class="i">${ico('ab-aura')}</div></div><div class="dot">${ico(MV_TYI[ty] || 'star-four-points')}</div><div class="rb">${name.toUpperCase()}</div>`;
   el.classList.add('ab'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+}
+function abilityBanner(f, name) {
+  const ty = f.kit.types[0], c = colsOf(ty); MN.show(f, name, ty, 'ab-aura', true, true);
   floatText(f.x, GROUND - f.z - f.lift - f.h - 34, name.toUpperCase() + '!', c[1], 30); flashCol = rgbOf(c[1]); flashT = .1; sfx('charge'); rings.push({ x: f.x, y: center(f).y, t: 0, col: c[1] });
 }
 function abilityStart(f, o) {
@@ -1457,7 +1555,7 @@ const ARCH = {
         if (Math.abs(a.tgt - f.x) < 30 || a.t1 > 1.6) { a.mk = null;
           a.phase = 2; a.t2 = 0; f.under = false; f.vz = Math.max(640, Math.sqrt(4200 * (Math.max(0, o.z + o.lift - f.lift) + 110))); f.inv = .15; f.el.style.clipPath = ''; // bursts up as high as a flying foe
           for (let i = 0; i < 6; i++) hitFx(f.x + rnd(-70, 70), GROUND - rnd(10, 90), 'rock' + (1 + i % 3), 1.2);
-          puff(f.x, GROUND, 14, 'rgba(120,80,40,.8)', 200); shake = Math.max(shake, 14); sfx('boom'); if (a.ty !== 'ghost') IMPACT.add('hole', f.x, { ly: laneY(f) }); if (!aoe(f, f.x, o.z + o.lift > 40 ? center(o).y : GROUND - 70, 140, D(f, 62), 480, true, null, a.ty)) floatText(f.x, GROUND - 130, 'MISS', '#ddd');
+          puff(f.x, GROUND, 14, 'rgba(120,80,40,.8)', 200); shake = Math.max(shake, 14); sfx('boom'); if (a.ty !== 'ghost') IMPACT.add('hole', f.x, { ly: laneY(f) }); if (!aoe(f, f.x, o.z + o.lift > 40 ? center(o).y : GROUND - 70, 105, D(f, 62), 480, true, null, a.ty)) floatText(f.x, GROUND - 130, 'MISS', '#ddd');
         }
       } else { a.t2 += dt; if (a.t2 > .65) endAct(f); }
     } },
@@ -1476,9 +1574,9 @@ const ARCH = {
     tick(f, o, a) {
       if (a.t < .2) { f.inv = Math.max(f.inv, .1); f.fade = 1 - a.t / .2; }
       else if (!a.moved) {
-        a.moved = true; a.lockX = o.x + a.err; a.mk = { x: a.lockX, r: o.w * .6 + 30, lock: 1 }; hitFx(f.x, GROUND - f.h / 2, 'mistball', 1.4); hitFx(f.x, GROUND - f.h / 2, 'shine', 1.2); spark(f.x, GROUND - f.h / 2, '#fff', 10); f.x = clamp(o.x - o.face * (o.w * .5 + f.w * .5 + 20), WALL_L, WALL_R); f.z = 0; f.face = o.x >= f.x ? 1 : -1; f.fade = 0; hitFx(f.x, GROUND - f.h / 2, 'mistball', 1.4); hitFx(f.x, GROUND - f.h / 2, 'shine', 1.2); spark(f.x, GROUND - f.h / 2, '#fff', 10); sfx('tele');
+        a.moved = true; a.lockX = o.x + a.err; a.lockY = center(o).y; a.mk = { x: a.lockX, r: o.w * .6 + 30, lock: 1 }; hitFx(f.x, GROUND - f.h / 2, 'mistball', 1.4); hitFx(f.x, GROUND - f.h / 2, 'shine', 1.2); spark(f.x, GROUND - f.h / 2, '#fff', 10); f.x = clamp(o.x - o.face * (o.w * .5 + f.w * .5 + 20), WALL_L, WALL_R); f.z = 0; f.face = o.x >= f.x ? 1 : -1; f.fade = 0; hitFx(f.x, GROUND - f.h / 2, 'mistball', 1.4); hitFx(f.x, GROUND - f.h / 2, 'shine', 1.2); spark(f.x, GROUND - f.h / 2, '#fff', 10); sfx('tele');
       } else if (a.t < .4) f.fade = (a.t - .2) / .2;
-      else { f.fade = 1; if (!a.hit) { a.hit = true; const c = center(o); a.mk = null; if (!aoe(f, a.lockX, c.y, o.w * .6, D(f, 50), 420, true, null, a.ty)) floatText(a.lockX, c.y - 30, 'MISS', '#ddd'); } }
+      else { f.fade = 1; if (!a.hit) { a.hit = true; const c = center(o); a.mk = null; if (jumped(o, a.lockY) || !aoe(f, a.lockX, c.y, o.w * .6, D(f, 50), 420, true, null, a.ty)) floatText(a.lockX, c.y - 30, 'MISS', '#ddd'); } }
     } },
   dash: { cost: 8, cool: 1.6, range: [150, 650], dur: .55,
     tick(f, o, a, dt) {
@@ -1610,7 +1708,7 @@ const ARCH = {
       }
       for (let i = 0; i < 4; i++) if (!a['h' + i] && a.t >= .24 + i * .15) {
         a['h' + i] = true; const c = center(o);
-        if (inReach(f, o, 50)) {
+        if (inReach(f, o, 30)) {
           if (a.miss) { if (i === 0) floatText(c.x, c.y - 30, 'MISS', '#ddd'); }
           else {
             damage(f, o, D(f, i === 3 ? 34 : 16), f.face * (i === 3 ? 520 : 60), c, i === 3, a.ty);
@@ -1689,7 +1787,7 @@ function fatEyes(g) { // a small tired eye floats over a weary fighter
   if (m < 1) floatText(f.x, GROUND - f.z - f.lift - f.h - 26, 'WEARY -' + Math.round((1 - m) * 100) + '%', '#ffc65a', 20);
 }
 function startAct(f, name) {
-  const k = f.kit, o = other(f);
+  const k = f.kit, o = other(f), was = f.act;
   if (VAR.locked(f, name)) return; if (f.confT > 0 && Math.random() < .3) { floatText(f.x, GROUND - f.h - 10, 'MISFIRE!', '#ff7ae6', 22); f.hitT = .3; return; }
   if (name === 'melee') { if (!canSpend(f, k.melee.sta)) return; spend(f, k.melee.sta); f.chainQ = false; f.act = { name, t: 0, hit: false, landed: false, n: 0, miss: rollMiss(k.melee.acc) }; if (typeof MSFX !== 'undefined') MSFX.cast(f, k.melee.name, k.melee.type); }
   else if (name === 'grab') { if (f.z > 0 || !canSpend(f, 14)) return; spend(f, 14); f.act = { name, t: 0, hit: false, ph: 0, miss: Math.random() >= grabOdds(f, f.side === P.side ? E : P) }; } // grab odds: 50%, 70% for the stronger+heavier fighter
@@ -1700,9 +1798,10 @@ function startAct(f, name) {
     spend(f, sp.sta); f.ki -= A.cost; f.cool['s' + i] = (VAR.coolFor ? VAR.coolFor(f, i, A) : A.cool) * lockCd(f, sp.key); if (o.ability.pressure) f.sta = Math.max(0, f.sta - 10); f.act = { name: 'sp', key: sp.key, t: 0, ty: sp.type, sp, miss: rollMiss(sp.acc), rep: lockRepN(f, sp.key), sv: SPV ? SPV.pick(f, sp.key, sp.type) : 0 };
     if (typeof MSFX !== 'undefined') MSFX.cast(f, sp.name, sp.type);
     { const ci = typeof CI !== 'undefined' && CI.cast(f, o, 'sp', sp.name, A.cost, f.act); if (!ci && A.cost >= 16) { const gc = grandCut(f, o, 'sp'); if (gc) startCine(f, f.kit.types[0], sp.name, gc); } if (ci !== 'plan' && typeof CI !== 'undefined') CI.push(f); }
-    moveBanner(f, sp.name, sp.type, sp.icon); if (typeof ANIME !== 'undefined') ANIME.cast(f, !!(cine && cine.f === f));
+    MN.act(f); if (typeof ANIME !== 'undefined') ANIME.cast(f, !!(cine && cine.f === f));
     A.start && (() => { const n0 = castMark(); A.start(f, aimFoe(f, o, A), f.act); castTag(f.act, n0); })(); if (!f.isAI && Math.abs(o.x - f.x) > reachOf(A)) floatText(f.x, GROUND - f.h - 14, 'TOO FAR', '#ffb347', 22); f.alertT = .5; f.alertLen = ALERT_LEN[sp.key] || 0; f.alertAim = AIM_KEYS.has(sp.key);
   } else if (name === 'beam') { const bc = beamCost(f); if (beamLeft(f) <= 0) { if (!f.isAI && f.cool.beam <= 0 && !f.beamMsgT) { f.beamMsgT = 1; floatText(f.x, GROUND - f.z - f.lift - f.h - 30, 'NO BEAMS LEFT', '#ff9a8a', 22); setTimeout(() => { f.beamMsgT = 0; }, 900); } return; } if (f.ki < bc || f.z > 0 || f.cool.beam > 0 || !canSpend(f, k.beam.sta)) return; spend(f, k.beam.sta); f.ki -= bc; f.bmN++; if (bc < 50) { f.cbUsed = true; floatText(f.x, GROUND - f.z - f.lift - f.h - 46, 'COMEBACK SUPER', '#ffd34d', 22); } f.cool.beam = 7; f.act = { name, t: 0, fired: false, sv: SPV ? SPV.pick(f, 'beam', k.beam.type) : 0 }; if (typeof MSFX !== 'undefined') MSFX.cast(f, k.beam.name, k.beam.type || k.types[0]); if (typeof ANIME !== 'undefined') ANIME.voice(f); sfx('charge'); if (NETG.vr() < .35) say(f, 'ult', .2); if (f.act.sv) { const ba = f.act; SPV.snd('bcharge', () => f.act === ba && !ba.fired); } if (!f.noCine) { const ci = typeof CI !== 'undefined' && CI.cast(f, o, 'beam', k.beam.name, bc, f.act); if (!ci) { const gc = grandCut(f, o, 'beam'); if (gc) startCine(f, f.kit.types[0], k.beam.name, gc); } } f.alertT = .9; f.alertLen = RANGE.ult; f.alertAim = true; }
+  if (f.act && f.act !== was && f.act.name !== 'sp') MN.act(f); // specials were named above, before their start could end the act
   if (f.act) { VAR.onAct(f, f.act); fatigue(f); BODY.note(f); } const ac = f.act; if (ac && (ac.name === 'melee' || ac.name === 'grab' || (ac.name === 'sp' && (CONTACT_SP.has(ac.key) || (TM[ac.key] && TM[ac.key].rush))))) flyIn(f, o);
 }
 const CONTACT_SP = new Set(['combo', 'dash', 'leap', 'spin']);
@@ -1837,14 +1936,13 @@ function actTick(f, o, dt) {
     if (!a.fired && a.t >= .12) {
       a.fired = true; const r = k.ranged; f.ki -= r.cost; f.cool.ranged = r.cool; kickF(f, .1, -.05, 0, -f.face * 8); const m = muzzle(f);
       const sv = pickShotVar(f, r);
-      if (sv && sv !== 'sprite') fireShotVar(f, r, a, m, sv); else {
-      const aim = 0, one = sv === 'sprite'; // shots are aimed at the target when they leave the muzzle (see updateWorld); the sprite look is one bigger twin helix that carries the damage of all the shots
-      for (let i = 0; i < (one ? 1 : r.n); i++) {
-        const ang = aim + (r.n === 1 || one ? 0 : (i - (r.n - 1) / 2) * .17);
-        projectiles.push({ owner: f, x: m.x, y: m.y, vx: Math.cos(ang) * r.speed * f.face, vy: Math.sin(ang) * r.speed, r: one ? r.r * 1.5 : r.r, dmg: one ? r.dmg * r.n : r.dmg, kind: r.kind, cols: r.cols, life: 2.2, rot: 0, trail: [], ty: r.type, miss: a.miss, cap: RANGE.shot, sv: one ? 'shot' : 0, big: one ? 1.5 : 0 });
+      if (sv) fireShotVar(f, r, a, m, sv); else {
+      for (let i = 0; i < r.n; i++) { // shots are aimed at the target when they leave the muzzle (see updateWorld)
+        const ang = r.n === 1 ? 0 : (i - (r.n - 1) / 2) * .17;
+        projectiles.push({ owner: f, x: m.x, y: m.y, vx: Math.cos(ang) * r.speed * f.face, vy: Math.sin(ang) * r.speed, r: r.r, dmg: r.dmg, kind: r.kind, cols: r.cols, life: 2.2, rot: 0, trail: [], ty: r.type, miss: a.miss, cap: RANGE.shot });
       }
       }
-      if (sv === 'sprite') { SPV.snd('kiblast'); SPV.muzzle(m.x, m.y, r.type); } else sfx(r.kind === 'leaf' ? 'leaf' : 'shot');
+      sfx(r.kind === 'leaf' ? 'leaf' : 'shot');
     }
     if (a.t >= .4) endAct(f);
   } else if (a.name === 'sp') {
@@ -2200,33 +2298,35 @@ function separate(a, b) {
   const excess = dist - MAXSEP;
   if (excess > 0) { a.x += s * excess / 2; b.x -= s * excess / 2; }
 }
-// The basic ranged shot has 3 extra looks per type (data/shotfx.js); each shot picks one at random, never the same twice in a row.
+// The basic ranged shot has extra looks per type (data/shotfx.js, data/elemshots.js); each shot picks one at random, never the same twice in a row.
 function pickShotVar(f, r) {
-  const V = typeof SHOTFX !== 'undefined' && SHOTFX.VARIANTS[r.type]; if (!V || window.__noShotVar) return null;
-  const n = V.length + 1 + (SPV && SPV.ready() ? 1 : 0); let i = window.__forceShot !== undefined ? window.__forceShot : Math.floor(Math.random() * n);
+  let V = typeof SHOTFX !== 'undefined' && SHOTFX.VARIANTS[r.type]; if (!V || window.__noShotVar) return null;
+  if (other(f).lift > 40) V = V.filter(v => v.name !== 'Fissure' && v.name !== 'Rolling Boulder'); // ground shots cannot reach a foe in the air
+  const n = V.length + 1; let i = window.__forceShot !== undefined ? window.__forceShot : Math.floor(Math.random() * n);
   if (window.__forceShot === undefined && i === f.lastSv) i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n;
-  f.lastSv = i; return i > V.length ? 'sprite' : i ? V[i - 1] : null; // 0 = the classic shot, the last index = the sprite comet
+  f.lastSv = i; return i ? V[i - 1] : null; // 0 = the classic shot
 }
 function fireShotVar(f, r, a, m, v) {
   const o = other(f), tc = center(o), D = clamp(Math.abs(tc.x - m.x), 300, 1100), list = [];
-  v.spawn({ X0: 0, X1: D, Y: 0, G: GROUND + laneY(f) - m.y, sh(s) { list.push({ d: s.d || 0, T: s.T || 1.1, endU: s.endU || s.hitU || 1, pos: s.pos, draw: s.draw, tr: s.tr === undefined ? 10 : s.tr, imp: s.imp || 'ring', big: s.big || 1 }); } });
+  v.spawn({ X0: 0, X1: D, Y: 0, G: GROUND + laneY(f) - m.y, sh(s) { list.push({ d: s.d || 0, T: s.T || 1.1, endU: s.endU || s.hitU || 1, pos: s.pos, draw: s.draw, tr: s.tr === undefined ? 10 : s.tr, imp: s.imp || 'ring', big: s.big || 1, ground: s.ground, step: s.step, land: s.land }); } });
   const ts = D / 590 * (536 / r.speed), dy = a.miss ? -140 : tc.y - m.y, dm = []; list.forEach((s, i) => { if (s.imp !== 'none') dm.push(i); });
   const hitters = new Set(dm.filter((_, j) => j === 0 || Math.floor(j * 6 / dm.length) !== Math.floor((j - 1) * 6 / dm.length))); // at most 6 shots carry damage, the whole volley still deals what the classic shot does
-  list.forEach((s, i) => projectiles.push({ owner: f, x: m.x, y: m.y, vx: f.face * r.speed, vy: 0, r: clamp(14 + 14 * s.big, 18, 40), dmg: hitters.has(i) ? r.dmg * r.n / hitters.size : 0, nodmg: !hitters.has(i), kind: 'pat', cols: r.cols, life: 9, rot: 0, trail: [], ty: r.type, miss: a.miss, aimed: true, pat: { s, dir: f.face, mx: m.x, my: m.y, ts, dy, t: -s.d, sv: { x: 0, y: 0, rot: 0, u: 0, t: 0, hist: [], idx: i, T: s.T } } }));
+  list.forEach((s, i) => projectiles.push({ owner: f, x: m.x, y: m.y, vx: f.face * r.speed, vy: 0, r: clamp(14 + 14 * s.big, 18, 40), dmg: hitters.has(i) ? r.dmg * r.n / hitters.size : 0, nodmg: !hitters.has(i), kind: 'pat', cols: r.cols, life: 9, rot: 0, trail: [], ty: r.type, miss: a.miss, aimed: true, pat: { s, dir: f.face, mx: m.x, my: m.y, ts, dy: s.ground ? 0 : dy, t: -s.d, sv: { x: 0, y: 0, rot: 0, u: 0, t: 0, hist: [], idx: i, T: s.T } } }));
 }
 function patStep(p, dt) { // the shot's path is relative to the muzzle (x towards the foe), see data/shotfx.js
   const q = p.pat, s = q.s, sv = q.sv; q.t += dt; if (q.t < 0) { p.wait = true; return; } p.wait = false;
-  const u = q.t / (s.T * q.ts); if (u >= s.endU) { p.life = 0; return; }
+  const u = q.t / (s.T * q.ts); if (u >= s.endU) { p.life = 0; if (s.land) s.land(p.x, laneY(p.owner)); return; }
   const pos = s.pos(u, sv), px = sv.x, py = sv.y; sv.x = pos[0]; sv.y = pos[1] + q.dy * clamp(u, 0, 1);
   sv.rot = pos[2] !== undefined ? pos[2] : Math.hypot(sv.x - px, sv.y - py) > .05 ? Math.atan2(sv.y - py, sv.x - px) : sv.rot;
   sv.u = u; sv.t = q.t; sv.hist.push([sv.x, sv.y]); if (sv.hist.length > s.tr) sv.hist.shift();
   p.x = q.mx + q.dir * sv.x; p.y = q.my + sv.y;
+  if (s.step) s.step(q, p.x, laneY(p.owner), q.dir, dt);
 }
 function drawPat(g, p) { const q = p.pat; g.save(); g.translate(q.mx, q.my); g.scale(q.dir, 1); q.s.draw(g, q.sv); g.restore(); }
 const svBoom = (x, y, ty, sc, sound) => { if (booms.length) booms[booms.length - 1].sv = 1; SPV.boom(x, y, ty, sc); if (sound) SPV.snd(sound); }; // the sprite explosion replaces the plain glow of the game's own boom
 function catchFoe(t, ty) { t.spinT = t.spinLen = 1.3; t.spinDeg = 0; t.spinZ0 = t.z; t.act = null; t.charging = false; SPV.funnel(t, GROUND + laneY(t), ty); } // a whirlwind lifts the foe and spins it (updateFighter, renderFighter)
 function projectileHit(p, t) {
-  p.life = 0; if (p.sv === 'shot') SPV.burst(p.x, p.y, p.ty, 1); else if (p.sv === 'slash') SPV.burst(p.x, p.y, p.ty, .7);
+  p.life = 0; if (p.pat && p.pat.s.land) p.pat.s.land(p.x, laneY(p.owner)); if (p.sv === 'slash') SPV.burst(p.x, p.y, p.ty, .7);
   if (p.st) {
     if (t.guarding && Math.sign(p.owner.x - t.x) === t.face) { floatText(t.x, GROUND - t.z - t.lift - t.h - 10, 'BLOCKED', '#8cf'); return; }
     damage(p.owner, t, p.dmg, Math.sign(p.vx) * 80, { x: p.x, y: p.y }, false, p.ty);
@@ -2234,7 +2334,7 @@ function projectileHit(p, t) {
     return;
   }
   if (p.debuff) { if (t.ability.nodebuff) { abilityPop(t, 'IMMUNE', '#ddd'); return; } t.debT = 7; spark(p.x, p.y, '#c070ff', 12); sfx('tele'); floatText(t.x, GROUND - t.z - t.lift - t.h - 14, 'WEAKENED', '#c070ff'); return; }
-  if (p.explode) { boom(p.x, p.y, p.explode.r * .7, p.explode.col, 22, laneY(p.owner)); if (p.sv) svBoom(p.x, p.y, p.ty, p.explode.r === 175 ? .55 : .9, 'boom'); aoe(p.owner, p.x, p.y, p.explode.r, p.explode.dmg, 460, true, null, p.ty); return; }
+  if (p.explode) { boom(p.x, p.y, p.explode.r * .7, p.explode.col, 22, laneY(p.owner)); if (p.sv) svBoom(p.x, p.y, p.ty, p.explode.r === 175 ? .55 : .9, 'boom'); aoe(p.owner, p.x, p.y, p.explode.r * .75, p.explode.dmg, 460, true, null, p.ty); return; }
   if (p.sv === 'gust') { const blk = t.guarding && Math.sign(p.owner.x - t.x) === t.face; if (damage(p.owner, t, p.dmg, 0, { x: p.x, y: p.y }, false, p.ty) && !blk && !t.dead) catchFoe(t, p.ty); return; }
   damage(p.owner, t, p.dmg, Math.sign(p.vx) * (p.knock || 300), { x: p.x, y: p.y }, !!(p.lift || p.big), p.ty);
   if (p.drain) { const o = p.owner, g = p.dmg * .7; o.hp = Math.min(o.maxhp, o.hp + g); floatText(o.x, GROUND - o.z - o.lift - o.h - 16, '+' + Math.round(g), '#7dff9a'); for (let i = 0; i < 8; i++) sparks.push({ x: o.x + rnd(-o.w / 2, o.w / 2), y: GROUND - o.z - o.lift - rnd(0, o.h), vx: 0, vy: -90, t: 0, life: .7, col: '#7dff9a', size: 4 }); }
@@ -2251,7 +2351,7 @@ function updateWorld(dt) {
     if (!p.pat) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; p.rot += dt * 18; p.trail.push({ x: p.x, y: p.y }); if (p.trail.length > 8) p.trail.shift(); }
     if (p.home && !p.miss) { const tt = other(p.owner); p.vy = clamp(p.vy + clamp((GROUND - tt.z - tt.lift - tt.h * .5) - p.y, -60, 60) * 14 * dt, -900, 900); }
     if (!p.pat) { if (p.ox === undefined) { p.ox = p.x; if (p.dist && p.dist > (p.cap || RANGE.move)) p.dist = p.cap || RANGE.move; } if (Math.abs(p.x - p.ox) > (p.cap || RANGE.move)) { p.life = 0; spark(p.x, p.y, (p.cols && p.cols[1]) || '#fff', 6); } } // a shot fades once it has flown its full range
-    if (p.dist) { p.dist -= Math.abs(p.vx) * dt; if (p.dist <= 0) { p.life = 0; if (p.explode) { boom(p.x, p.y, p.explode.r * .7, p.explode.col, 18, laneY(p.owner)); if (p.sv) svBoom(p.x, p.y, p.ty, p.explode.r === 175 ? .55 : .9, 'boom'); aoe(p.owner, p.x, p.y, p.explode.r, p.explode.dmg, 460, true, null, p.ty); } } }
+    if (p.dist) { p.dist -= Math.abs(p.vx) * dt; if (p.dist <= 0) { p.life = 0; if (p.explode) { boom(p.x, p.y, p.explode.r * .7, p.explode.col, 18, laneY(p.owner)); if (p.sv) svBoom(p.x, p.y, p.ty, p.explode.r === 175 ? .55 : .9, 'boom'); aoe(p.owner, p.x, p.y, p.explode.r * .75, p.explode.dmg, 460, true, null, p.ty); } } }
     const t0 = other(p.owner), tl = FFA() ? foesNear(p.owner, p.x) : null;
     if (p.lane === undefined) p.lane = p.owner.lp;
     for (let ti = 0, tn = tl ? tl.length : 1; ti < tn; ti++) { const t = tl ? tl[ti] : t0; // 3-way battle: whoever stands in the way is hit, not only the chosen foe
@@ -2319,7 +2419,7 @@ function updateWorld(dt) {
       if (inside && z.tick <= 0) { z.tick = .22; damage(f, o, z.dmg, 0, center(o), false, z.ty); o.hitT = 0; }
     }
     else if (z.kind === 'whirl') {
-      z.x = f.x; z.tick -= dt; const near = !o.dead && Math.abs(o.x - z.x) < z.r + o.w * .2 && Math.abs((o.z + o.lift) - (f.z + f.lift)) < 240 && Math.abs(f.lp - o.lp) < 1.2;
+      z.x = f.x; z.tick -= dt; const near = !o.dead && Math.abs(o.x - z.x) < z.r + o.w * .2 && Math.abs((o.z + o.lift) - (f.z + f.lift)) < f.h * 1.15 && Math.abs(f.lp - o.lp) < 1.2;
       if (near && !z.miss && z.tick <= 0) { z.tick = .17; const last = z.t > z.dur - .2; damage(f, o, z.dmg * (last ? 2.2 : 1), Math.sign(o.x - f.x || f.face) * (last ? 700 : 240), center(o), last, z.ty); o.hitT = last ? o.hitT : 0; WHIRLFX.hit(o.x, center(o).y, z.ty, last, z.hn = (z.hn || 0) + 1, now); }
     }
     else if (z.kind === 'sleep') { if (inside && !z.hit) { z.inT += dt; if (z.inT > .35) { z.hit = true; o.sleepT = 1.5; o.act = null; floatText(o.x, GROUND - o.h - 10, 'ZZZ', '#e2b8ff'); } } }
@@ -2410,7 +2510,7 @@ function drawProj(g, p) {
   else if (k === 'sand') { trail('mudwisp', 2, .4); glow('mudwisp', 3.4, 1); }
   else if (k === 'drain') { trail('energyball', 2, .4); glow('energyball', 3.6, 1); for (let i = 0; i < 3; i++) { const a = now * 9 + i * 2.1; spr(g, 'leaf2', p.x + Math.cos(a) * r * 1.8, p.y + Math.sin(a) * r * 1.8, r * 1.4, a); } }
   else if (k === 'web') spr(g, 'web', p.x, p.y, r * 3.4, p.rot * .3);
-  else if (k === 'smoke') { trail('blackwisp', 2.4, .5); glow('blackwisp', 4, .9); }
+  else if (k === 'smoke') { const d = Math.sign(p.vx) || 1; for (let i = 6; i >= 1; i--) SMOG.puff(g, p.x - d * i * 16, p.y + Math.sin(i + now * 6) * 6, 22 - i * 2, '#2a2a34', '#50505c', .6 * (1 - i / 8), SMOG.PX); SMOG.area(g, p.x, p.y, r * 2, r * 1.9, now * 3, SMOG.PAL.smoke, .85, 12, 13, 24, SMOG.PX); }
   else if (k === 'flashy') { glow('wisp', 4, 1); glow('shine', 5, 1); }
   else if (k === 'bolt') { trail('electroball', 2.4, .4); glow('electroball', 3.6, 1); drawOrb(g, p); }
   else if (k === 'gust') { // a spinning funnel with feathers circling it
@@ -2419,12 +2519,11 @@ function drawProj(g, p) {
     glow('wisp', 3, .5);
   }
   else if (k === 'spore') { // a drifting cloud: purple Zs for sleep, green-purple bubbles for poison, crackling yellow for paralysis
-    const col = p.st === 'sleep' ? '#d9b8ff' : p.st === 'poison' ? '#b055e0' : '#ffe84a'; g.save();
-    for (let i = 0; i < 6; i++) { const a = now * 6 + i * 1.05; g.globalAlpha = .45; g.fillStyle = col; circ(g, p.x + Math.cos(a) * r * .8, p.y + Math.sin(a * 1.3) * r * .6, r * (.5 + .1 * (i % 3))); }
+    g.save(); SMOG.area(g, p.x, p.y, r * 1.5, r * 1.3, now * 2, SMOG.PAL[p.st === 'sleep' || p.st === 'poison' ? p.st : 'para'], .75, 11, 12, 22, SMOG.PX);
     g.globalAlpha = 1; g.fillStyle = '#fff'; g.font = 'bold 22px "Courier New",monospace'; g.textAlign = 'center';
     if (p.st === 'sleep') g.fillText('Z', p.x + 4, p.y - r - ((now * 40) % 16)); else if (p.st === 'poison') for (let i = 0; i < 3; i++) circ(g, p.x + Math.sin(now * 8 + i * 2) * r * .6, p.y - ((now * 50 + i * 20) % 40), 3);
     else { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x - r * .5, p.y - 8); g.lineTo(p.x, p.y + 4); g.lineTo(p.x + r * .5, p.y - 6); g.stroke(); }
-    g.restore(); glow('wisp', 2.4, .4);
+    g.restore();
   }
   else if (k === 'sting' || k === 'slash') drawOrb(g, p);
   else if (k === 'fist') { // a flying punch: afterimages of the fist trail behind it
@@ -2626,11 +2725,11 @@ function drawZone(g, z) {
       spr(g, TYPE_ORB[z.ty] || 'wisp', x, base - hgt * .55, 54, 0, .8);
     }
   } else {
-    const col = z.kind === 'sleep' ? ['rgba(190,140,255,.55)', '#e2b8ff'] : z.kind === 'poison' ? ['rgba(130,40,170,.55)', '#c060ff'] : ['rgba(255,230,40,.45)', '#fff27a'];
-    for (let i = 0; i < 10; i++) { const a = i * 1.7 + z.t * 1.4, x = z.x + Math.cos(a) * z.r * .8, y = GROUND - 30 - Math.abs(Math.sin(a * 1.3)) * 60; g.fillStyle = col[0]; circ(g, x, y, 28 + (i % 3) * 8); }
-    g.fillStyle = col[1]; g.font = 'bold 26px "Courier New",monospace'; g.textAlign = 'center';
+    const col = z.kind === 'sleep' ? '#e2b8ff' : z.kind === 'poison' ? '#c060ff' : '#fff27a';
+    SMOG.area(g, z.x, GROUND - 60, z.r * .8 + 44, 74, z.t, SMOG.PAL[z.kind] || SMOG.PAL.para, .65 * fade, 30, 18, 40, SMOG.PX);
+    g.fillStyle = col; g.font = 'bold 26px "Courier New",monospace'; g.textAlign = 'center';
     if (z.kind === 'sleep') for (let i = 0; i < 3; i++) g.fillText('Z', z.x - 30 + i * 30, GROUND - 120 - ((now * 60 + i * 30) % 70));
-    if (z.kind === 'para') for (let i = 0; i < 3; i++) { g.strokeStyle = col[1]; g.lineWidth = 3; g.beginPath(); const x = z.x - 40 + i * 40; g.moveTo(x, GROUND - 140); g.lineTo(x + 8, GROUND - 100); g.lineTo(x - 6, GROUND - 90); g.lineTo(x + 4, GROUND - 50); g.stroke(); }
+    if (z.kind === 'para') for (let i = 0; i < 3; i++) { g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); const x = z.x - 40 + i * 40; g.moveTo(x, GROUND - 140); g.lineTo(x + 8, GROUND - 100); g.lineTo(x - 6, GROUND - 90); g.lineTo(x + 4, GROUND - 50); g.stroke(); }
   }
   g.restore();
 }
@@ -2769,7 +2868,7 @@ function drawGhost(g, f, gh, a, dx = 0, dz = 0) {
   try { const d = gh.gd || { x: -(f.bw || f.w) / 2, y: -(f.bh || f.h), w: f.bw || f.w, h: f.bh || f.h }; if (gh.col) { g.drawImage(ghostTint(f, d.w, d.h, gh.col), d.x, d.y, d.w, d.h); } else g.drawImage(gh.snap || f.el, d.x, d.y, d.w, d.h); } catch (e) { } g.restore();
 }
 function drawGhosts(g, f, front) {
-  for (const gh of f.ghosts) { if (!!gh.front !== !!front) continue; const a = (1 - (now - gh.at) / (gh.life || .28)) * (gh.col ? .5 : .35) * (front ? 1.6 : 1); if (a > 0) drawGhost(g, f, gh, a); }
+  for (const gh of f.ghosts) { if (!!gh.front !== !!front) continue; const a = (1 - (now - gh.at) / (gh.life || .28)) * (gh.k || (gh.col ? .5 : .35)) * (front ? 1.6 : 1); if (a > 0) drawGhost(g, f, gh, a); }
 }
 function chargeFx(g, f) { // charging: a tinted outline round the body and two rings pulsing out along the floor
   const col = f.kit.cols[1], gh = { x: f.x, z: f.z, lift: f.lift, ly: laneY(f), fo: f.fgOff || 0, fs: f.fgGs || 1, face: f.face, back: f.poseBack, gd: f.gd, noflip: f.gd && f.gd.noflip, col };
@@ -2798,8 +2897,7 @@ function draw() {
   tmDraw('b', fxb);
   for (const f of FS()) {
     if (lab && f === E) continue;
-    const sx = f.x, sy = GROUND + 4 + laneY(f), rw = f.w * .46 * (1 + f.lp * .14) * Math.max(.25, 1 - (f.z + f.lift) / 520), al = Math.max(0, .5 - (f.z + f.lift) / 700) * (f.under ? 0 : f.fade); // soft contact shadow
-    fxb.save(); fxb.translate(sx, sy); fxb.scale(1, .2); const sg = fxb.createRadialGradient(0, 0, 0, 0, 0, rw); sg.addColorStop(0, `rgba(10,5,0,${al})`); sg.addColorStop(.6, `rgba(10,5,0,${al * .6})`); sg.addColorStop(1, 'rgba(10,5,0,0)'); fxb.fillStyle = sg; circ(fxb, 0, 0, rw); fxb.restore();
+    drawShadow(fxb, f);
     if (!lowQ) drawGhosts(fxb, f);
     if (LIFE && f.chromaT > 0) chromaDraw(fxb, f);
     if (f.shieldT > 0 && !f.dead) { const cc = f.kit.cols, cy = GROUND - f.z - f.lift - f.h * .5, rr = Math.max(f.w, f.h) * .75, gl = fxb.createRadialGradient(f.x, cy, rr * .6, f.x, cy, rr); gl.addColorStop(0, cc[1] + '10'); gl.addColorStop(1, cc[0] + '88'); fxb.fillStyle = gl; circ(fxb, f.x, cy, rr); fxb.strokeStyle = cc[0]; fxb.lineWidth = 3; fxb.globalAlpha = .6 + .3 * Math.sin(now * 8); fxb.beginPath(); fxb.arc(f.x, cy, rr, 0, 6.283); fxb.stroke(); fxb.globalAlpha = 1; }
@@ -2810,7 +2908,7 @@ function draw() {
     else if (!f.dead && f.act && f.act.name === 'sp' && f.act.t < .4) drawAura(fxb, f, .7, colsOf(f.act.ty));
     else if (LIFE && !lowQ && !f.dead && f.hp < f.maxhp * .25 && state === 'fight') auraBlob(fxb, f.x, GROUND + laneY(f) - f.z - f.lift - f.h / 2, f.w * 1.1, f.h * .95, '#ff3a3a', .16 + .09 * Math.sin(now * 6)); // a tired fighter pulses red
   }
-  for (const p of puffs) { fxb.globalAlpha = 1 - p.t / p.life; fxb.fillStyle = p.col; circ(fxb, p.x, p.y, p.r * (1 + p.t)); } fxb.globalAlpha = 1;
+  for (const p of puffs) { if (p.dust) drawDust(fxb, p, p.col); else { fxb.globalAlpha = 1 - p.t / p.life; fxb.fillStyle = p.col; circ(fxb, p.x, p.y, p.r * (1 + p.t)); } } fxb.globalAlpha = 1;
   // warnings where a lightning strike will land
   for (const f of FS()) if (f.act && ((f.act.key === 'strike' && !f.act.done) || (f.act.key === 'swoop' && f.act.phase === 1))) { const m = f.act.mark; fxf.strokeStyle = `rgba(255,224,26,${.5 + .4 * Math.sin(now * 30)})`; fxf.lineWidth = 4; fxf.beginPath(); fxf.ellipse(m, GROUND + 4, 120, 22, 0, 0, 6.283); fxf.stroke(); }
   for (const z of hazards) drawHazard(fxf, z);
@@ -3022,7 +3120,33 @@ function poseGate(f, want, rdt) { // a pose is held for at least .09s (hits cut 
   }
   return f.turn && f.turn.t < .055 ? f.turn.from : f.shown;
 }
+const seq = (i, n, ord) => { if (ord === 'once') return Math.min(i, n - 1); if (ord === 'loop' || n < 3) return i % n; const k = i % (2 * n - 2); return k < n ? k : 2 * n - 2 - k; }; // 'pong' goes there and back: 0 1 2 1
+function myFrame(f, role, a) { // a frame of one of the player's animations, another one each time they stand still or attack; null = the game's own was picked
+  const sets = f.my[role], o = f.my.opt[role], mix = f.my.keep[role] ? 1 : 0, n = sets.length + mix, pick = last => { let i; do i = Math.floor(Math.random() * n); while (!mix && n > 1 && i === last); return i; };
+  if (!a) { if (!(now - f.msT < .3)) f.msI = pick(f.msI); f.msT = now; const L = sets[f.msI]; return L ? L[seq(Math.floor(now * o.spd / .35), L.length, o.ord)] : null; }
+  if (a['us' + role] === undefined) a['us' + role] = f['us' + role] = pick(f['us' + role]);
+  const L = sets[a['us' + role]]; if (!L) return null;
+  const mark = role + (a.n | 0) + ':' + (a.key === 'combo' ? comboIdx(a) : 0); if (a.um !== mark) { a.um = mark; a.ut = now; }
+  return L[seq(Math.floor((now - a.ut) * o.spd / (SORT.loops(role) ? .14 : .09)), L.length, o.ord)];
+}
+function mineState(f, role) { // your animation for a state: it starts when the state does and runs while it lasts
+  if (!f.my[role] || !f.my[role].length) return null;
+  if (!f.ms || f.ms.role !== role || now - f.ms.t > .2) f.ms = { role, a: {} };
+  f.ms.t = now; return myFrame(f, role, f.ms.a);
+}
+function myState(f) { // knocked out, hit, diving, charging, jumping, guarding or hovering
+  if (f.dead) return mineState(f, 'down');
+  if (f.braceT > 0) return null;
+  if (f.hitT > 0) { if (f.hitT > (f.msH || 0) + .001) f.ms = null; f.msH = f.hitT; return f.hitBig && f.my.down.length ? mineState(f, 'down') : mineState(f, 'hurt'); }
+  f.msH = 0;
+  if (f.act) return f.act.fly && isFly(f) ? mineState(f, 'air') : null;
+  if (f.charging) return mineState(f, 'charge');
+  if (f.z > 30 && !isFly(f)) return mineState(f, 'jump');
+  if (f.guarding) return mineState(f, 'guard');
+  return isFly(f) ? mineState(f, 'wings') : null;
+}
 function backPose(f, a, idx) { // one back sprite per strike (a combo: one per blow), mixed between the animated back and the cropped static ones and never the same twice in a row; leaps, spins and anything airborne keep the animated back so no cut edge shows
+  if (a && a.name !== 'beam' && f.my) { const dash = f.my.dash.length && (a.name === 'dash' || (a.name === 'sp' && a.key === 'dash')), role = dash ? 'dash' : f.my.strike.length ? 'strike' : null, own = role && myFrame(f, role, a); if (own) return own; }
   const air = f.z > 12 || f.lift > 12 || (a && (a.spinOn || a.fly || (a.name === 'sp' && (a.key === 'leap' || a.key === 'spin'))));
   if (!LIFE || air || !a) return 'back';
   if (a.bkN !== (a.n | 0) + (idx || 0) * 16) { a.bkN = (a.n | 0) + (idx || 0) * 16; const pool = f.boxes.bcut ? ['back', 'bcut'] : f.id <= 151 ? ['back', 'hgb', 'back', 'frb'] : ['back', 'hgb']; if (f.boxes.a_b) pool.push('a_b', 'a_b'); const rp = rolePool(f, a.name === 'dash' || (a.name === 'sp' && a.key === 'dash') ? 'dash' : 'strike', pool), use = rp.length ? rp : pool; let c, g = 0; do c = use[Math.floor(Math.random() * use.length)]; while (c === f.lastBk && ++g < 8); f.lastBk = c; a.bk = c; }
@@ -3053,9 +3177,18 @@ function rolePose(f, role, base) { // one pose from the role's pool, never the s
 }
 function xsHit(f) { if (!f.hxOn || f.hitT > f.hxT + .001) f.hxP = rolePose(f, f.hitBig ? 'down' : 'hurt', ['atk']) || 'atk'; f.hxOn = true; f.hxT = f.hitT; return f.hxP; } // a new random pose for every hit, light or heavy
 const keepPose = (f, prop, role) => { if (f[prop] === undefined || f[prop] === null) f[prop] = rolePose(f, role, []) || ''; return f[prop]; }; // one sorted pose held for as long as the state lasts (a jump, a guard, a charge, a rest)
-function poseOf(f) { // the 2D style mixes sprites from several games so attacks and hits don't always look the same
+function poseOf(f) { // the player's own animations and switched-off defaults come on top of the usual choice
+  const p = poseBase(f), my = f.my; if (!my) return p;
+  const own = myState(f); if (own) return own;
+  if (f.dead) return p;
+  if (my.stand.length && (p === 'front' || p === f.sp)) { const own = myFrame(f, 'stand'); if (own) return own; }
+  if (p === 'front' && my.noFront) return keepPose(f, 'nf', 'stand') || (f.boxes.hg ? 'hg' : p);
+  if (p === 'back' && my.noBack && f.boxes.atk) return 'atk';
+  return p;
+}
+function poseBase(f) { // the 2D style mixes sprites from several games so attacks and hits don't always look the same
   if (!f.boxes.back) return 'front';
-  const a = f.act, pick3 = (v, x, y, z) => [x, y, z][((v | 0) % 3 + 3) % 3], x3 = !!f.boxes.bcut, cast = v => f.xk.length || f.tagN ? (a.xp || (a.xp = rolePose(f, 'cast', x3 ? ['atk', 'hg'] : ['atk', 'fr']) || 'atk')) : x3 ? xyPick(f, v, ['atk', 'hg']) : pick3(v, 'atk', 'hg', 'fr');
+  const a = f.act, pick3 = (v, x, y, z) => [x, y, z][((v | 0) % 3 + 3) % 3], x3 = !!f.boxes.bcut, ownCast = f.my && f.my.cast.length, cast = v => (ownCast && myFrame(f, 'cast', a)) || gameCast(v), gameCast = v => f.xk.length || f.tagN ? (a.xp || (a.xp = rolePose(f, 'cast', x3 ? ['atk', 'hg'] : ['atk', 'fr']) || 'atk')) : x3 ? xyPick(f, v, ['atk', 'hg']) : pick3(v, 'atk', 'hg', 'fr');
   if (f.hitT <= 0) f.hxOn = false;
   if (a && a.pv === undefined) a.pv = Math.floor(Math.random() * 3);
   const pv = LIFE ? (a ? a.pv : f.fam) : a && a.pv; // fronts are picked per action, backs per strike (see backPose)
@@ -3070,7 +3203,7 @@ function poseOf(f) { // the 2D style mixes sprites from several games so attacks
     if (a.name === 'ranged') return cast(pv);
     if (a.name === 'beam') return a.fired ? cast(pv) : backPose(f, a);
     if (a.name === 'sp' && (a.key === 'dash' || a.key === 'spin' || a.key === 'leap' || a.key === 'combo' || (TM[a.key] && TM[a.key].rush))) return backPose(f, a, a.key === 'combo' ? comboIdx(a) : 0);
-    return f.charging ? (f.tagN && keepPose(f, 'cp', 'charge')) || 'back' : (a.name === 'sp' && axPick(f, a, false)) || cast(pv);
+    return f.charging ? (f.tagN && keepPose(f, 'cp', 'charge')) || 'back' : (ownCast && myFrame(f, 'cast', a)) || (a.name === 'sp' && axPick(f, a, false)) || cast(pv);
   }
   if (f.charging) return (f.tagN && keepPose(f, 'cp', 'charge')) || 'back';
   f.cp = null;
@@ -3086,9 +3219,10 @@ function poseOf(f) { // the 2D style mixes sprites from several games so attacks
 function walkPose(f) { // while it walks on the ground: one of its walk frames, one step per footfall (walkPh is the same clock as the hop), A-B-C-B; null otherwise
   if (!f.wks.length || isFly(f) || f.guarding || f.sleepT > 0 || f.freezeT > 0 || Math.abs(f.vx) <= 40 || f.z > 0 || f.lift > 0 || !f.boxes[f.wks[0][0]]) { f.wkOn = false; return null; }
   const dir = Math.sign(f.vx); // every new walk (after a stop, an attack or a turn) takes another of its sets, never the same one twice in a row
-  if (!f.wkOn || f.wkDir !== dir || now - f.wkT > .3) { let i = 0; if (f.wks.length > 1) do i = Math.floor(Math.random() * f.wks.length); while (i === f.wkI); f.wkI = i; }
+  if (!f.wkOn || f.wkDir !== dir || now - f.wkT > .3) { let i = 0; const own = f.my && f.my.keep.walk ? f.my.walk.length : 0; if (own) { const r = Math.floor(Math.random() * (own + 1)); i = r < own ? r : own + Math.floor(Math.random() * (f.wks.length - own)); } else if (f.wks.length > 1) do i = Math.floor(Math.random() * f.wks.length); while (i === f.wkI); f.wkI = i; } // mixing: your walks come first in wks, the game's count as one choice
   f.wkOn = true; f.wkDir = dir; f.wkT = now;
-  return f.wks[f.wkI][[0, 1, 2, 1][Math.floor(f.walkPh / 3.6) & 3]];
+  const set = f.wks[f.wkI]; if (!set.length) return null; // the plain hop of a Pokemon without walk frames
+  const o = f.my && +set[0].slice(1) >= 15 ? f.my.opt.walk : { spd: 1, ord: 'pong' }; return set[seq(Math.floor(f.walkPh * o.spd / 3.6), set.length, o.ord)];
 }
 // ---------------------------------------------------------------- sprite life: spring recoil and overshoot, lean, wing hinge, colour split (?nolife=1 turns all of it off)
 let LIFE = !new URLSearchParams(location.search).has('nolife');
@@ -3144,6 +3278,11 @@ function axSync(f, op, cls) { // the animated canvas takes over the transform, f
   const xc = f.xc, st = xc.style, es = f.el.style; st.transform = es.transform; st.transformOrigin = es.transformOrigin; st.zIndex = es.zIndex; st.opacity = op;
   const ol = es.getPropertyValue('--ol'); if (ol) st.setProperty('--ol', ol); else st.removeProperty('--ol'); if (xc.className !== cls) xc.className = cls;
 }
+function mySwap(f, pose) { // fade: the frame being replaced stays behind for a moment and dissolves
+  const was = f.boxes[f.mfPose], to = f.boxes[pose]; if (!to || !to.adj || to.adj.fx !== 'fade' || !was || !was.adj || !f.gd || !f.el.width) return;
+  const c = document.createElement('canvas'); c.width = f.el.naturalWidth || f.el.width; c.height = f.el.naturalHeight || f.el.height; try { c.getContext('2d').drawImage(f.el, 0, 0, c.width, c.height); } catch (e) { return; }
+  const hh = was.h / was.adj.k; f.ghosts.push({ x: f.x + f.face * was.adj.x * hh, z: f.z + was.adj.y * hh, lift: f.lift, ly: laneY(f), fo: f.fgOff || 0, fs: f.fgGs || 1, face: f.face, back: POSE_ORIENT[f.mfPose] > 0, gd: { ...f.gd }, noflip: false, at: now, life: .18, k: .85, snap: c });
+}
 function renderFighter(f) {
   const feetY = GROUND + laneY(f) - f.z - f.lift, ls = 1 + f.lp * .14; let sx = 1, sy = 1, rot = 0, dy = 0, ly = 0; f.el.style.zIndex = 5 + Math.round(f.lp * 3);
   const rdt = Math.min(.05, now - (f.lastR || now)); f.lastR = now; f.vf = f.vf === undefined ? f.face : f.vf + (f.face - f.vf) * Math.min(1, rdt * 16); // the sprite swings round when its owner changes side
@@ -3186,6 +3325,7 @@ function renderFighter(f) {
     f.el.style.transformOrigin = `50% ${r.gyPx}px`; f.gd = { x: -r.cw / 2, y: -r.gyPx, w: r.cw, h: r.ch, noflip: true }; f.bw = r.cw; f.bh = r.gyPx;
   } else {
     const pose = LIFE ? poseGate(f, poseOf(f), rdt) : poseOf(f);
+    if (pose !== f.mfPose) { mySwap(f, pose); f.mfPose = pose; f.mfT = now; } // before the element shows the new picture
     if (moving && isWk(pose)) { rot = 0; sy = 1; } // the frames carry the step, so the hop stays but the tilt and squash go
     if (pose.charCodeAt(1) === 95) axStep(f, pose); // a_*: an animated sprite on its own canvas
     else { if (f.axOn) axOff(f);
@@ -3193,6 +3333,10 @@ function renderFighter(f) {
       else if (pose !== f.curPose) { if (f.poses[pose] !== f.poses[f.curPose]) f.el.src = f.poses[pose]; f.curPose = pose; f.el.style.width = f.boxes[pose].w + 'px'; f.el.style.height = f.boxes[pose].h + 'px'; f.popT = isWk(pose) ? 0 : .12; if (f.cm) { const c = f.cm[pose]; if (c) f.el.style.setProperty('--cm', c); else f.el.style.removeProperty('--cm'); } } }
     bx = f.boxes[pose]; f.bw = bx.w; f.bh = bx.h; f.poseBack = POSE_ORIENT[pose] > 0; flip = f.poseBack ? f.vf : -f.vf; f.posNow = pose;
     f.gd = { x: -bx.w / 2, y: -bx.h, w: bx.w, h: bx.h, noflip: false };
+    if (bx.adj) { const hh = bx.h / bx.adj.k; dx += f.face * bx.adj.x * hh; dy -= bx.adj.y * hh; rot += f.face * bx.adj.r; } // moved and tilted as set in the frame editor
+    const since = now - f.mfT; f.mfa = bx.adj && bx.adj.fx === 'fade' && since < .12 ? .35 + .65 * since / .12 : 1;
+    if (bx.adj && bx.adj.fx === 'bounce' && since < .15) { const u = since / .15; sy *= 1 - .09 * (1 - u); sx *= 1 + .06 * (1 - u); dy -= Math.sin(u * Math.PI) * 6; }
+    if (f.my && f.my.breathe && !moving && !a && f.hitT <= 0 && !f.dead && f.z <= 0 && f.sleepT <= 0 && f.freezeT <= 0) { const br = Math.sin(now * 3 + f.side); sy *= 1 + .035 * br; sx *= 1 - .015 * br; }
     if (f.popT > 0) { const pk = Math.max(0, f.popT) / .12; f.popT -= rdt; sx *= 1 + .1 * pk; sy *= 1 - .07 * pk; }
     if (f.turn) tsx = Math.max(.07, Math.abs(1 - 2 * f.turn.t / .11)); // a change of facing squashes through the middle instead of popping
   }
@@ -3257,7 +3401,7 @@ function renderFighter(f) {
     if (f.spun) f._org = null; else { const og = f.ctrOn ? '50% 50%' : ''; if (f._org !== og) { f._org = og; f.el.style.transformOrigin = og; } }
   }
   f.el.style.transform = `translate(${f.x - camX - bx.w / 2 + dx}px,${feetY - bx.h + dy}px) rotate(${rot}deg) skewX(${skw}deg) scale(${flip * sx * ls * tsx},${sy * ls})`;
-  const op = (f.under ? 0 : f.fade) * (1 - Math.max(0, -f.lp) * .1); if (f._op !== op) { f._op = op; f.el.style.opacity = op; } // the far lane is a little fainter
+  const op = (f.under ? 0 : f.fade) * (1 - Math.max(0, -f.lp) * .1) * (f.mfa || 1); if (f._op !== op) { f._op = op; f.el.style.opacity = op; } // the far lane is a little fainter
   const cl = ['fighter']; if (f.pmd || spriteStyle === 'bw') cl.push('px'); if (f.flash > 0 || shockFlash(f)) cl.push('flash'); if (f.guarding) cl.push('guard'); if (f.freezeT > 0) cl.push('frozen'); if (f.poisonT > 0) cl.push('poison'); if (f.shiny) cl.push('form'); if (f.dead && f.deadT > .8) cl.push('down');
   const name = cl.join(' '); if (f.el.className !== name) f.el.className = name;
   if (f.axOn) axSync(f, op, name);
@@ -3337,10 +3481,36 @@ function grandCut(f, o, kind) { // the big cut-in is rare: the ultimate as a fin
   if ((f.cutN || 0) >= 2 || now - (f.cutAt || -99) < 25 || Math.random() >= .12) return null;
   return { label: f.kit.types[0].toUpperCase() + ' SPECIAL', dur: 1.2, sp: true };
 }
+// the bar under the name in the big cut-in: the flat shape, a drifting type pattern or a comic slash; none picked = a random one each time
+const BARS = ['classic', 'pattern', 'slash'], BAR_H = 115, BAR_PAD = 30, BAR_P = 96, barPics = new Map();
+let barSel = []; try { barSel = (JSON.parse(localStorage.getItem('pf_bar')) || []).filter(v => BARS.includes(v)); } catch (e) { }
+const paintBarChips = () => document.querySelectorAll('.barchip').forEach(b => b.classList.toggle('sel', b.dataset.v === 'random' ? !barSel.length : barSel.includes(b.dataset.v)));
+function setBar(v) { barSel = v === 'random' ? [] : barSel.includes(v) ? barSel.filter(x => x !== v) : [...barSel, v]; try { localStorage.setItem('pf_bar', JSON.stringify(barSel)); } catch (e) { } paintBarChips(); }
+document.querySelectorAll('.barchip').forEach(b => b.onclick = () => setBar(b.dataset.v)); paintBarChips();
+function barPic(kind, ty, w) { // painted once, then moved as one picture
+  const key = kind + ty + w; let c = barPics.get(key); if (c) return c;
+  const [c0, c1] = colsOf(ty), dim = k => 'rgb(' + rgbOf(c1).split(',').map(v => Math.round(v * k)).join(',') + ')';
+  c = makeCanvas(w, BAR_H + BAR_PAD * 2); const g = c.getContext('2d'), grad = (a, b) => { const gr = g.createLinearGradient(0, BAR_PAD, 0, BAR_PAD + BAR_H); gr.addColorStop(0, a); gr.addColorStop(1, b); return gr; };
+  if (kind === 'pattern') {
+    g.fillStyle = grad(dim(.9), dim(.45)); g.fillRect(0, BAR_PAD, w, BAR_H);
+    const n = MV_TYI[ty] || 'star-four-points', d = ICON_PATH[n] || GI_PATH[n], box = ICON_PATH[n] ? 24 : 512, path = new Path2D(d || '');
+    g.save(); g.beginPath(); g.rect(0, BAR_PAD, w, BAR_H); g.clip(); g.fillStyle = c0; g.globalAlpha = .3;
+    for (let row = 0; row < 3; row++) for (let x = -BAR_P; x < w + BAR_P; x += BAR_P) { g.save(); g.translate(x + (row % 2) * BAR_P / 2, BAR_PAD + 2 + row * 40); g.scale(36 / box, 36 / box); g.fill(path); g.restore(); }
+    g.restore(); g.fillStyle = '#fff'; g.fillRect(0, BAR_PAD, w, 5); g.fillRect(0, BAR_PAD + BAR_H - 5, w, 5); g.fillStyle = '#000'; g.fillRect(0, BAR_PAD + BAR_H, w, 4);
+  } else {
+    const cut = w * .8;
+    g.fillStyle = '#0b0f18'; g.fillRect(0, BAR_PAD, w, BAR_H);
+    g.fillStyle = grad(c1, dim(.6)); g.beginPath(); g.moveTo(cut, BAR_PAD); g.lineTo(w, BAR_PAD); g.lineTo(w, BAR_PAD + BAR_H); g.lineTo(cut - 70, BAR_PAD + BAR_H); g.closePath(); g.fill();
+    g.fillStyle = c1; for (let x = 0; x < cut; x += 14) for (let y = 7; y < BAR_H; y += 14) { g.beginPath(); g.arc(x + (y % 28 ? 7 : 0), BAR_PAD + y, 5.5 * (x / cut) ** 2 * (1 - .3 * y / BAR_H), 0, 6.283); g.fill(); }
+    g.fillStyle = '#fff'; for (const [x, t] of [[cut - 40, 22], [cut, 9], [cut + 24, 4]]) { g.beginPath(); g.moveTo(x + 36, BAR_PAD); g.lineTo(x + 36 + t, BAR_PAD); g.lineTo(x - 34 + t, BAR_PAD + BAR_H); g.lineTo(x - 34, BAR_PAD + BAR_H); g.closePath(); g.fill(); }
+    g.fillStyle = c1; g.fillRect(0, BAR_PAD - 6, w, 4); g.fillRect(0, BAR_PAD + BAR_H + 2, w, 4);
+  }
+  if (barPics.size > 5) barPics.clear(); barPics.set(key, c); return c;
+}
 function startCine(f, ty, name, grand) {
   if (cine || state !== 'fight') return;
   const cols = colsOf(ty); cine = { f, ty, cols, t: 0, dur: grand ? grand.dur : .62, grand: grand || null, o: f.poses.back ? 1 : -1 };
-  if (grand) { f.cutAt = now; if (grand.sp) f.cutN = (f.cutN || 0) + 1; }
+  if (grand) { f.cutAt = now; if (grand.sp) f.cutN = (f.cutN || 0) + 1; const L = barSel.length ? barSel : BARS; cine.bar = L[Math.floor(Math.random() * L.length)]; }
   const pm = f.pmd; cineImg.style.display = pm ? 'none' : ''; $('cinePm').style.display = pm ? 'block' : 'none';
   if (pm) { const I = pm.info.Idle || pm.info.Walk; cine.pm = { s: clamp(f.h * 1.5, 200, 300) * (grand ? 1.25 : 1) / Math.max(8, I.bb ? I.bb[3] - I.bb[1] : I.h) }; }
   else {
@@ -3349,7 +3519,7 @@ function startCine(f, ty, name, grand) {
   }
   cineImg.style.imageRendering = spriteStyle === 'bw' ? 'pixelated' : 'auto';
   cineImg.style.filter = 'drop-shadow(0 0 14px rgba(255,255,255,.7))' + (f.shiny ? ' hue-rotate(-40deg) saturate(1.7) brightness(1.15)' : ''); $('cinePm').style.filter = cineImg.style.filter;
-  const tx = $('cineTxt'); tx.className = grand ? 'big' : ''; tx.textContent = name.toUpperCase() + (grand ? '' : '!'); if (grand && grand.label) { const sm = document.createElement('small'); sm.textContent = grand.label; tx.appendChild(sm); } tx.style.color = cols[0]; tx.style.textShadow = `4px 4px 0 #000, 0 0 24px ${cols[1]}`;
+  const tx = $('cineTxt'); tx.className = grand ? 'big' : ''; tx.textContent = name.toUpperCase() + (grand ? '' : '!'); if (grand && grand.label) { const sm = document.createElement('small'); sm.textContent = grand.label; tx.appendChild(sm); } tx.style.color = cols[0]; tx.style.textShadow = cine.bar && cine.bar !== 'classic' ? '4px 4px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000' : `4px 4px 0 #000, 0 0 24px ${cols[1]}`;
   $('cine').classList.add('on');
 }
 function endCine() { const c = cine; cine = null; $('cine').classList.remove('on'); if (typeof MSFX !== 'undefined') MSFX.replay(c.f); if (c.ci) { CI.end(); return; } shake = Math.max(shake, (TYPE_SHAKE[c.ty] || 12) * (c.grand ? 1.4 : 1)); flashCol = rgbOf(c.cols[1]); flashT = c.grand ? .2 : .12; }
@@ -3364,7 +3534,8 @@ function cineParticles(g, ty, cols) {
   else for (let i = 0; i < 24; i++) g.fillRect((i * 89 + t * 160) % W, (i * 53 + Math.sin(t * 6 + i) * 20 + H) % H, 4, 4);
 }
 function drawCine() {
-  const W = Math.ceil(SW), H = CH, ox = (W - CW) / 2; if (cg.canvas.width !== W) cg.canvas.width = W; // the stage is wider than 960 on a long phone screen  if (cine.ci) { CI.draw(cine); return; }
+  const W = Math.ceil(SW), H = CH, ox = (W - CW) / 2; if (cg.canvas.width !== W) cg.canvas.width = W; // the stage is wider than 960 on a long phone screen
+  if (cine.ci) { CI.draw(cine); return; }
   const c = cine, k = c.t / c.dur, g = cg, dir = c.f.face, cx = (dir > 0 ? 310 : 650) + ox, a = Math.min(1, c.t / .1) * (k > .82 ? (1 - k) / .18 : 1);
   g.clearRect(0, 0, W, H); g.save(); g.globalAlpha = a;
   const gr = g.createRadialGradient(cx, 240, 30, cx, 240, 640); gr.addColorStop(0, c.cols[1] + '66'); gr.addColorStop(1, 'rgba(4,4,14,.88)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
@@ -3373,7 +3544,12 @@ function drawCine() {
   g.strokeStyle = c.cols[0]; g.lineWidth = 5;
   for (let i = 0; i < 3; i++) { const p = (k * 1.4 + i * .33) % 1; g.globalAlpha = a * (1 - p); g.beginPath(); g.arc(cx, 250, 110 + p * 260, 0, 6.283); g.stroke(); }
   g.globalAlpha = a; cineParticles(g, c.ty, c.cols); g.restore();
-  if (c.grand) { g.save(); g.globalAlpha = a * .92; g.fillStyle = c.cols[1]; g.beginPath(); g.moveTo(0, H * .75); g.lineTo(W, H * .67); g.lineTo(W, H * .91); g.lineTo(0, H * .99); g.closePath(); g.fill(); g.restore(); } // the banner band under the name
+  if (c.grand) { // the banner band under the name
+    g.save();
+    if (c.bar === 'classic') { g.globalAlpha = a * .92; g.fillStyle = c.cols[1]; g.beginPath(); g.moveTo(0, H * .75); g.lineTo(W, H * .67); g.lineTo(W, H * .91); g.lineTo(0, H * .99); g.closePath(); g.fill(); }
+    else { const slide = (1 - easeOut(Math.min(1, c.t / .22))) * -dir * W, drift = c.bar === 'slash' ? BAR_P / 2 : c.t * 60 % BAR_P; g.globalAlpha = a; g.transform(1, -H * .08 / W, 0, 1, 0, H * .75); g.drawImage(barPic(c.bar, c.ty, W + BAR_P), slide - drift, -BAR_PAD); }
+    g.restore();
+  }
   const sl = c.grand ? (1 - easeOut(Math.min(1, c.t / .35))) * -dir * 420 : 0; // the big pose slides in
   const zoom = .8 + .35 * easeOut(k * 1.6), sh = (1 - k) * 5;
   if (c.pm) {
@@ -3577,6 +3753,8 @@ function setWeather(id, dur) {
   el.innerHTML = ico(weather.icon) + weather.name + `<small>${weather.up.map(t => t.toUpperCase()).join('/')} +20%</small>`; el.style.setProperty('--c', weather.col); el.classList.add('on'); sfx('charge');
 }
 const inWin = (w, t) => w.some(([a, b]) => t >= a && t < b);
+// effects are drawn about half as wide as a hit's radius, so that is how far it reaches to each side; the very wide area moves keep theirs
+const hitSpan = (x, r) => { const h = r >= 200 ? r : r * .5; return [x - h, x + h]; };
 // Damage follows the drawn effect (measured by rendering every move): TM_CEIL is how high a floor or area effect reaches in mockup px (a foe held higher than that, plus a margin, is missed);
 // BEAM_AIM lists the level beams, which are drawn tilted along the line to the foe so a flying foe is hit by a beam that points at it. Moves that follow the foe's height, rush at it or fill the screen are left alone.
 const TM_CEIL = {anvildrop:31,auraburst:43,blackice:12,bladewhirl:99,blazecyclone:93,boomeranggale:68,boulderpunt:68,bulldoze:24,chromebladefan:68,coffindrop:68,confetticannon:56,crystalspires:43,cyclonewings:93,draconicgaze:99,dragonhelix:43,earthquake:12,eclipse:99,electricfield:8,eruption:49,faultline:24,flamewall:43,floodfloor:12,fossilcage:56,frenzyplant:56,frostbreath:81,frostnova:12,galefront:87,geargrinder:31,gemvolley:68,giantbloom:68,glacierprison:74,grassknot:43,gravitycrush:74,halocrush:93,hauntingshade:49,hiveswarmwall:68,hurricane:81,hypervoice:56,lavaplume:37,pillarmarch:68,pistonbarrage:56,quicksandmaw:12,rocktomb:31,sandstorm:99,sandtomb:68,scalestorm:62,shadowchains:68,shadowpit:24,silverwind:49,sinkhole:43,sludgetide:31,snowballroll:43,spectralhands:24,sporeburst:56,spotlightslam:87,stealthrock:18,stickyweb:8,telekinesisslam:56,thorncage:68,whirlcannon:49,titanstomp:31,torrentgeyser:81,toxiccauldron:87,toxicspikefield:18,twisterpincer:93,updraft:93,vinelash:56,vinewallslam:62,waterfall:93,whirlpool:43};
@@ -3585,25 +3763,29 @@ function tmStart(f, foe, a, c) {
   if (c.reach && Math.abs(foe.x - f.x) > c.reach) a.miss = true; // a grab move only catches a foe within reach
   if (c.swing && Math.random() < .34) { c = c.swing; a.dur = c.d / c.ts + .3; a.sw = 1; }
   const S = clamp(f.h / 62, 1.4, 3), tc = center(foe), lift = f.z + f.lift;
-  a.c = c; a.S = S; a.cref = { m: 0 }; a.x0 = f.x; a.gy = GROUND + laneY(f); a.tx = foe.x + (a.miss ? (Math.random() < .5 ? -1 : 1) * rnd(230, 300) : 0); a.ty = tc.y; a.done = {}; a.err = lockKind(c.key) && !c.noerr ? aimErr(f, foe, a, .8) : 0; a.lk = {};
+  a.c = c; a.S = S; a.cref = { m: 0 }; a.x0 = f.x; a.gy = GROUND + laneY(f); a.tx = foe.x + (a.miss ? (Math.random() < .5 ? -1 : 1) * rnd(230, 300) : 0); a.ty = tc.y; a.done = {}; a.err = lockKind(c.key) && !c.noerr ? aimErr(f, foe, a, .45) : 0; a.lk = {};
   const nv = typeof TFX !== 'undefined' && TFX.vars ? TFX.vars(c.key) : 0; let v = 0; // each cast shows the original look or one of its variations, never the same one twice in a row
   if (nv) { const lv = f.lastV = f.lastV || {}, opts = []; for (let k = 0; k <= nv; k++) if (k !== lv[c.key]) opts.push(k); v = window.__forceVar !== undefined ? Math.min(nv, window.__forceVar) : opts[Math.floor(Math.random() * opts.length)]; lv[c.key] = v; }
   a.v = v; a.vk = v ? TFX.varKey(c.key, v) : ''; a.to = c.h.length ? c.h[0][0] : 0;
-  const inst = { c, f, a, ax: a.tx, locked: 0, age: 0, x0: f.x, gy: a.gy, lift, S, dir: f.face, tx: a.tx, ty: tc.y, end: (c.fxEnd || 2.7) / c.ts + (c.hold || 0), v, to: a.to, miss: !!a.miss }; tfx.push(inst);
-  if (c.z) for (const [from, to, r, dmg, st, p, ev] of c.z) tzones.push({ owner: f, x: p === 'G' ? 0 : lerp(f.x, a.tx, p === undefined ? 1 : p), glob: p === 'G', r, dmg, st, age: 0, from: from / c.ts, to: to / c.ts, every: ev || .5, acc: 0, ty: c.type, cl: c.cloud ? a.cref : null, ce: TM_CEIL[c.key] === undefined ? 1e9 : TM_CEIL[c.key] * S + 30 });
+  const inst = { c, f, a, ax: a.tx, ay: tc.y, live: c.h.some(h => h[7] && h[7].live), locked: 0, age: 0, x0: f.x, gy: a.gy, lift, S, dir: f.face, tx: a.tx, ty: tc.y, end: (c.fxEnd || 2.7) / c.ts + (c.hold || 0), v, to: a.to, miss: !!a.miss }; tfx.push(inst); a.inst = inst;
+  if (c.z) c.z.forEach(([from, to, r, dmg, st, p, ev]) => tzones.push({ owner: f, x: p === 'G' ? 0 : lerp(f.x, a.tx, p === undefined ? 1 : p), glob: p === 'G', r, dmg, st, age: 0, from: from / c.ts, to: to / c.ts, every: ev || .5, acc: 0, ty: c.type, cl: c.cloud ? a.cref : null, ce: TM_CEIL[c.key] === undefined ? 1e9 : TM_CEIL[c.key] * S + 30 }));
   sfx(c.sfx || 'charge');
 }
 function tmHit(f, foe, a, c, h, hi) {
   const [, dmg0, r, kb, big, st, p = 1, o = {}] = h; if (foe.dead) return; if (o.keep && foe.z > 20) foe.canJuggle = true; /* keep: a foe smashed down from the air is slammed on the spot instead of being thrown across the arena */ if (o.needMark && !a.marked) return; const dmg = o.far ? dmg0 * clamp(Math.abs(a.tx - a.x0) / 420, .7, 1.6) : dmg0; // far: hits harder the further it travelled
   const ce = TM_CEIL[c.key]; if (ce !== undefined && !o.self && dmg > 0 && foe.z + foe.lift > ce * a.S + 30) { if (o.live) a.mk = null; if (!a.dodged) { a.dodged = 1; floatText(foe.x, GROUND - foe.z - foe.lift - foe.h - 10, 'DODGED', '#9fe8ff'); } IMPACT.move(a, c, hi, o.live ? foe.x : lerp(a.x0, a.tx, p), foe); return; } // a floor effect cannot reach a foe held above it
-  const tc = center(foe); let x, y;
+  const tc = center(foe), inst = a.inst, ax = inst ? inst.ax : a.tx; let x, y, win = null, dodged = false;
+  // a rush or teleport puts the attacker's body on the foe: that connects wherever the effect is drawn
+  const touch = !o.self && !a.miss && !!(c.rush || c.tp) && Math.abs(foe.x - f.x) <= (f.w + foe.w) * .34 + 24 && Math.abs(foe.z + foe.lift - f.z - f.lift) < Math.max(f.h, foe.h) * .6;
   if (o.self) { x = f.x; y = center(f).y; }
-  else if (o.live) { if (a.miss) { if (!a.said) { a.said = 1; floatText(tc.x, tc.y - 30, 'MISS', '#ddd'); } return; } x = a.lk && a.lk[hi] ? a.lk[hi].x + (o.track ? 0 : a.err) : tc.x; y = tc.y; }
-  else { x = lerp(a.x0, a.tx, p); y = p >= 1 ? a.ty : GROUND - 50; }
+  else if (o.live) { if (a.miss) { if (!a.said) { a.said = 1; floatText(tc.x, tc.y - 30, 'MISS', '#ddd'); } return; } x = touch ? foe.x : ax; y = tc.y; const lk = a.lk && a.lk[hi]; dodged = !touch && !a.caught && !!lk && jumped(foe, lk.y); }
+  else { x = touch ? foe.x : lerp(a.x0, ax, p); y = touch ? tc.y : p >= 1 ? a.ty : GROUND - 50; dodged = !touch && !a.caught && jumped(foe, a.ty); }
+  if (!touch) win = hitSpan(x, r);
   IMPACT.move(a, c, hi, x, foe);
   if (o.unb) f.unblockable = true;
-  const rep = c.cloud && dmg > 0 ? a.cref.m || Math.min(3, (foe.cloudN || 0) + 1) : 1; const ok = dmg > 0 ? aoe(f, x, y, r, D(f, dmg) * rep, kb, !!big, null, c.type) : circleRect(x, y, r, body(foe)) && Math.abs(f.lp - foe.lp) <= 1.2; if (ok && c.cloud && dmg > 0) tmRep(a.cref, foe);
-  f.unblockable = false; if (o.live) a.mk = null; if (o.hold && a.grab === undefined) a.grab = !!ok; /* the visuals show a hand that really holds the foe or one that closed on empty air */ if (!ok) { if (o.live && a.lk && a.lk[hi]) floatText(x, y - 30, 'MISS', '#ddd'); return; }
+  const rep = c.cloud && dmg > 0 ? a.cref.m || Math.min(3, (foe.cloudN || 0) + 1) : 1; const ok = !dodged && (dmg > 0 ? aoe(f, x, y, r, D(f, dmg) * rep, kb, !!big, null, c.type, win) : circleRect(x, y, r, body(foe)) && inSpan(win, body(foe)) && Math.abs(f.lp - foe.lp) <= 1.2); if (ok && c.cloud && dmg > 0) tmRep(a.cref, foe);
+  f.unblockable = false; if (o.hold && a.grab === undefined) a.grab = !!ok; /* the visuals show a hand that really holds the foe or one that closed on empty air */ if (!ok) { if (!o.self && !a.said && !a.caught) { a.said = 1; floatText(x, y - 30, dodged ? 'DODGED' : 'MISS', dodged ? '#9fe8ff' : '#ddd'); } return; }
+  if (!o.self) a.caught = true;
   if (st && Math.random() < (o.sc === undefined ? 1 : o.sc)) applyStatus(foe, st === 'rand' ? ['burn', 'slow', 'freeze'][Math.floor(Math.random() * 3)] : st, true, f);
   if (o.leech) { const g = Math.round(D(f, dmg) * o.leech * .78); f.hp = Math.min(f.maxhp, f.hp + g); floatText(f.x, GROUND - f.z - f.lift - f.h - 10, '+' + g, '#7dff9a', 22); }
   if (o.launch) { foe.vz = o.launch; foe.hitT = Math.max(foe.hitT, .6); foe.hitBig = true; }
@@ -3613,7 +3795,7 @@ function tmHit(f, foe, a, c, h, hi) {
   if (o.debuff || o.defdn || o.charm) mev('statdown');
   if (o.debuff) { foe.debT = o.debuff; floatText(foe.x, GROUND - foe.z - foe.lift - foe.h - 8, 'ACCURACY DOWN', '#d8b868', 20); }
   { const top = GROUND - foe.z - foe.lift - foe.h - 8; // the newer specials: held or lifted (hold, hover, sink), pinned, defence down, charmed, flattened, a stolen power-up, a hex mark, a coat that breaks
-    if (o.hold) { foe.bindT = Math.max(foe.bindT, o.hold); foe.hoverZ = o.hover || 0; foe.sinkOn = !!o.sink; foe.carriedT = 0; if (o.pull && a.lk && a.lk[hi]) { foe.pullTo = a.lk[hi].x; foe.pullT = .25; } /* pull: the foe slides to the grab point so the hand closes round it */ if (o.ground && foe.hover) { foe.air = false; foe.alt = 0; foe.hoverZ = 0; } } // ground: a flyer is pulled down instead of lifted
+    if (o.hold) { foe.bindT = Math.max(foe.bindT, o.hold); foe.hoverZ = o.hover || 0; foe.sinkOn = !!o.sink; foe.carriedT = 0; if (o.pull && a.lk && a.lk[hi]) { foe.pullTo = x; foe.pullT = .25; } /* pull: the foe slides to the grab point so the hand closes round it */ if (o.ground && foe.hover) { foe.air = false; foe.alt = 0; foe.hoverZ = 0; } } // ground: a flyer is pulled down instead of lifted
     if (o.pin) { foe.pinT = Math.max(foe.pinT, o.pin); floatText(foe.x, top, 'PINNED', '#d8c8a0', 22); }
     if (o.defdn) { foe.defT = Math.max(foe.defT, o.defdn); floatText(foe.x, top, 'DEFENSE DOWN', '#c8a0ff', 20); }
     if (o.charm) { foe.debT = Math.max(foe.debT, o.charm); floatText(foe.x, top, 'CHARMED', '#ff9ad8', 22); }
@@ -3669,20 +3851,21 @@ function tmTick(f, foe, a, dt, c) {
   if (c.carry) for (const [t0, t1, lift] of c.carry) if (t >= t0 && t < t1) { foe.x = clamp(f.x + f.face * (f.w * .5 + foe.w * .3 + 6), WALL_L, WALL_R); if (lift !== undefined) foe.z = f.z + lift; foe.vz = 0; foe.vx = 0; foe.kvx = 0; foe.carriedT = .15; foe.hitT = Math.max(foe.hitT, .12); foe.act = null; foe.charging = false; } // carried in the caster's grip
   if (c.box) for (const [t0, t1, hw] of c.box) if (t >= t0 && t < t1 && !foe.dead) { const lo = a.tx - hw, hi = a.tx + hw; if (foe.x < lo || foe.x > hi) { foe.x = clamp(foe.x, lo, hi); foe.kvx = 0; if (t - (a.bsk === undefined ? -9 : a.bsk) > .45) { a.bsk = t; damage(f, foe, D(f, 9), 0, center(foe), false, c.type); floatText(foe.x, GROUND - foe.z - foe.lift - foe.h - 8, 'SHOCK', '#ffe84a', 20); } } } // a fence: walking into it shocks
   if (a.marked && t > a.mt + .1 && (foe.hitT > .4 || foe.freezeT > 0 || foe.sleepT > 0)) { a.marked = 0; floatText(foe.x, GROUND - foe.z - foe.lift - foe.h - 8, 'HEX BROKEN', '#ddd', 20); } // a stun or knock-back clears the mark
-  if (a.lk) for (let i = 0; i < c.h.length; i++) { const ho = c.h[i][7]; if (ho && ho.live && !a.lk[i] && !a.done[i] && t >= c.h[i][0] - .4) { a.lk[i] = { x: foe.x }; a.mk = { x: foe.x + (ho.track ? 0 : a.err), r: c.h[i][2], lock: 1 }; } } // a move that aims at the foe commits to where it stands a moment before it lands
+  if (a.lk) for (let i = 0; i < c.h.length; i++) { const ho = c.h[i][7]; if (ho && ho.live && !a.lk[i] && !a.done[i] && t >= c.h[i][0] - .4) a.lk[i] = { x: foe.x, y: center(foe).y }; } // a move that aims at the foe commits to where it stands a moment before it lands
   for (let i = 0; i < c.h.length; i++) if (!a.done[i] && t >= c.h[i][0]) { a.done[i] = 1; tmHit(f, foe, a, c, c.h[i], i); }
+  if (a.lk) { const i = c.h.findIndex((h, k) => a.lk[k] && !a.done[k]); a.mk = i < 0 ? null : { x: a.lk[i].x + (c.h[i][7].track ? 0 : a.err), y: a.lk[i].y, r: c.h[i][2], lock: 1 }; } // the effect heads for the next blow still to land
   if (a.vk) twistVar(f, foe, a, c, t);
   if (c.self) for (let i = 0; i < c.self.length; i++) if (!a.done['s' + i] && t >= c.self[i][0]) { a.done['s' + i] = 1; tmSelf(f, c, c.self[i]); }
   if (c.rec && !a.recd && c.h.length && a.done[c.h.length - 1]) { a.recd = 1; const l = Math.round(f.maxhp * c.rec); f.hp = Math.max(1, f.hp - l); floatText(f.x, GROUND - f.z - f.lift - f.h - 10, '-' + l, '#ff8a8a', 22); }
 }
 function tmWorld(dt) {
   wxClock += dt; if (weather && weather.until && wxClock >= weather.until) { weather = weatherBase; const el = $('wx'); if (weather) { el.innerHTML = ico(weather.icon) + weather.name + `<small>${weather.up.map(t => t.toUpperCase()).join('/')} +20%</small>`; el.style.setProperty('--c', weather.col); } else el.classList.remove('on'); }
-  for (const i of tfx) { i.age += dt; if (i.a.mk && !i.miss) { i.locked = 1; i.ax += (i.a.mk.x - i.ax) * Math.min(1, dt * 12); } } tfx = tfx.filter(i => i.age < i.end); // an aimed move draws at its target marker, which already includes the aim error
+  for (const i of tfx) { i.age += dt; if (i.a.mk && !i.miss) { const k = Math.min(1, dt * 12); i.locked = 1; i.ax += (i.a.mk.x - i.ax) * k; if (i.a.mk.y !== undefined) i.ay += (i.a.mk.y - i.ay) * k; } } tfx = tfx.filter(i => i.age < i.end); // an aimed move draws at its target marker, which already includes the aim error
   for (const [f, c] of copies) { c.t -= dt; if (c.t <= 0 || f.dead || state !== 'fight') { copyEnd(f, c); copies.delete(f); } }
   for (const z of tzones) {
     z.age += dt; if (z.age < z.from || z.age > z.to) continue; z.acc += dt; if (z.acc < z.every) continue; z.acc = 0;
     const foe = other(z.owner); if (foe.dead || state !== 'fight' || foe.inv > 0 || foe.z + foe.lift > z.ce) continue; const b = body(foe);
-    if (z.glob || circleRect(z.x, GROUND - 40, z.r, b)) {
+    if (z.glob || (circleRect(z.x, GROUND - 40, z.r, b) && inSpan(hitSpan(z.x, z.r), b))) {
       if (z.dmg) { const d = Math.round(D(z.owner, z.dmg) * DMG_SCALE * GM.dmg * (foe.shieldT > 0 ? .5 : 1) * (z.cl ? z.cl.m || Math.min(3, (foe.cloudN || 0) + 1) : 1)); if (z.cl) tmRep(z.cl, foe); foe.hp -= d; floatText(foe.x, GROUND - foe.z - foe.lift - foe.h - 6, String(d), colsOf(z.ty)[1], 20); if (z.owner === meF()) stats.dealt += d; if (foe.hp <= 0) { foe.hp = 0; ko(foe, z.owner); } }
       if (z.st && !z.stDone) { z.stDone = 1; applyStatus(foe, z.st, true, z.owner); }
     }
@@ -3692,12 +3875,13 @@ function tmWorld(dt) {
 function tmDraw(layer, g) {
   for (const i of tfx) {
     const c = i.c; let mt = i.age * c.ts; if (c.loop && mt > c.loop[1]) mt = c.loop[0] + (mt - c.loop[0]) % (c.loop[1] - c.loop[0]);
-    let tx = i.ax, ty = i.ty; if (!i.miss) { const o = other(i.f); if (i.v && !i.locked) tx = o.x; if (i.v || i.locked) ty = center(o).y; } // before the lock a variation follows the foe; once locked everything draws at the marker, at the foe's height
+    const follow = !i.miss && (i.a.caught || (i.live && !i.locked)); // only a move that has caught the foe, or has not locked on yet, moves with it
+    let tx = i.ax, ty = i.ty; if (!i.miss) { const o = other(i.f); if (follow && i.v && !i.locked) { tx = o.x; ty = center(o).y; } else if (i.locked) ty = i.ay; }
     let tilt = 0, mx = 0, my = 0; // a beam is drawn along the line to the foe, so it angles up or down when the foe is above or below
-    if (BEAM_AIM.has(c.key)) { const fo = i.miss ? null : other(i.f), fx = !fo ? i.tx : i.locked ? i.ax : fo.x, fy = fo ? center(fo).y : i.ty; mx = i.x0 + i.dir * 30 * i.S; my = i.gy - i.lift - 34 * i.S; const ax = (fx - mx) * i.dir, ay = fy - my; if (ax > 60) { tilt = clamp(Math.atan2(ay, ax), -1.1, 1.1); tx = i.x0 + i.dir * (30 * i.S + Math.hypot(ax, ay)); ty = my; } }
+    if (BEAM_AIM.has(c.key)) { const fo = i.miss ? null : other(i.f), fx = !fo ? i.tx : follow && !i.locked ? fo.x : i.ax, fy = !fo ? i.ty : follow ? center(fo).y : i.locked ? i.ay : i.ty; mx = i.x0 + i.dir * 30 * i.S; my = i.gy - i.lift - 34 * i.S; const ax = (fx - mx) * i.dir, ay = fy - my; if (ax > 60) { tilt = clamp(Math.atan2(ay, ax), -1.1, 1.1); tx = i.x0 + i.dir * (30 * i.S + Math.hypot(ax, ay)); ty = my; } }
     const FXM = typeof MOVEFIX !== 'undefined' && MOVEFIX.has(c.key) ? MOVEFIX : typeof SPECFX !== 'undefined' && SPECFX.has(c.key) ? SPECFX : typeof SIGFX !== 'undefined' && SIGFX.has(c.key) ? SIGFX : typeof NEWFX !== 'undefined' && NEWFX.has(c.key) ? NEWFX : typeof MOREFX !== 'undefined' && MOREFX.has(c.key) ? MOREFX : null;
     if (tilt) { g.save(); g.translate(mx, my); g.rotate(i.dir * tilt); g.translate(-mx, -my); }
-    if (FXM) { const fo = other(i.f); FXM.move(layer, c.key, g, mt, { x: i.x0, gy: i.gy, dir: i.dir, S: i.S, dx: (i.f.x - i.x0) * i.dir / i.S, cdy: (i.f.z + i.f.lift - i.lift) / i.S, lift: i.lift, tx, ty, fdx: tilt ? 0 : (fo.x - tx) * i.dir / i.S, fdy: tilt ? 0 : -(fo.z + fo.lift) / i.S, img: i.f.vimg, imgW: i.f.w / i.S, imgH: i.f.h / i.S, fimg: fo.vimg, fimgW: fo.w / i.S, fimgH: fo.h / i.S, miss: i.miss ? 1 : 0, grab: i.a.grab }); }
+    if (FXM) { const fo = other(i.f); FXM.move(layer, c.key, g, mt, { x: i.x0, gy: i.gy, dir: i.dir, S: i.S, dx: (i.f.x - i.x0) * i.dir / i.S, cdy: (i.f.z + i.f.lift - i.lift) / i.S, lift: i.lift, tx, ty, fdx: tilt || !follow ? 0 : (fo.x - tx) * i.dir / i.S, fdy: tilt ? 0 : follow ? -(fo.z + fo.lift) / i.S : -Math.max(0, i.gy - ty - fo.h * .475) / i.S, img: i.f.vimg, imgW: i.f.w / i.S, imgH: i.f.h / i.S, fimg: fo.vimg, fimgW: fo.w / i.S, fimgH: fo.h / i.S, miss: i.miss ? 1 : 0, grab: i.a.grab }); }
     else TFX.move(layer, c.key, g, mt, { x: i.x0, gy: i.gy, dir: i.dir, S: i.S, dx: (i.f.x - i.x0) * i.dir / i.S, lift: i.lift, tx, ty, v: i.v, to: i.to, img: i.f.vimg, imgW: i.f.w / i.S, imgH: i.f.h / i.S });
     if (tilt) g.restore();
   }
@@ -4448,7 +4632,7 @@ document.querySelectorAll('.balchip').forEach(b => b.onclick = () => setBal(b.da
     const b = $('optReset');
     if (!rstT) { b.textContent = 'TAP AGAIN TO CONFIRM'; rstT = setTimeout(() => { rstT = 0; b.textContent = 'RESTORE DEFAULTS'; }, 3000); return; }
     clearTimeout(rstT); rstT = 0; b.textContent = 'RESTORED';  setTimeout(() => { b.textContent = 'RESTORE DEFAULTS'; }, 1500);
-    volMus = volFx = 70; applyVol(); GM.dmg = GM.sta = GM.ki = GM.fat = GM.brain = 1; GM.body = 0; GM.ab = 35; GM.beam = 0; saveS(); try { localStorage.removeItem('pf_aimem'); } catch (e) { } setTaunt(null); muted = false; musicOn = true; vibeOn = true; musSel = 'random'; spriteStyle = 'bw'; mixPoses = true; animCast = true; flyGround = true; setRounds(3); setZoom('normal'); setXs('15'); setFps(60); setFx(false); setShake(1); setOutline(true); setProps(true); typeof CI !== 'undefined' && CI.reset(); typeof ANIME !== 'undefined' && ANIME.reset(); IMPACT.reset(); typeof MM !== 'undefined' && MM.reset();
+    volMus = volFx = 70; applyVol(); GM.dmg = GM.sta = GM.ki = GM.fat = GM.brain = 1; GM.body = 0; GM.ab = 35; GM.beam = 0; saveS(); try { localStorage.removeItem('pf_aimem'); } catch (e) { } setTaunt(null); muted = false; musicOn = true; vibeOn = true; musSel = 'random'; spriteStyle = 'bw'; mixPoses = true; animCast = true; flyGround = true; setRounds(3); setZoom('normal'); setXs('15'); setFps(60); setFx(false); setShake(1); setOutline(true); setProps(true); typeof CI !== 'undefined' && CI.reset(); typeof ANIME !== 'undefined' && ANIME.reset(); IMPACT.reset(); MN.reset(); barSel = []; try { localStorage.removeItem('pf_bar'); } catch (e) { } paintBarChips(); setDust('soft'); typeof MM !== 'undefined' && MM.reset();
     setControls(matchMedia('(pointer:coarse)').matches ? 'mobile' : 'pc');
     try { for (const k of ['pf_mute', 'pf_music', 'pf_vibe', 'pf_track', 'pf_sprite2', 'pf_mix', 'pf_ac', 'pf_xs', 'pf_fg', 'pf_ctl', 'pf_rounds', 'pf_fps', 'pf_fx', 'pf_shake', 'pf_ol']) localStorage.removeItem(k); } catch (e) { }
     if (MUS.inB) { musEl.idx = pickMusic(); musEl.last = musEl.idx; }
@@ -4723,27 +4907,29 @@ refreshTourBtn();
 // ---------------------------------------------------------------- arena cards: pick the background from a page of picture cards
 const AR_PAGE = 12; let arPg = -1, procThumb = '';
 const arThumb = t => t.custom ? t.thumb : t.proc ? (procThumb || (procThumb = procBg.toDataURL('image/jpeg', .7))) : `assets/bg/t/${t.file.replace(/\.\w+$/, '')}.jpg`;
-let arTab = 'all';
+const AR_TABS = [['all', 'ALL'], ['classic', 'CLASSIC'], ['anim', 'ANIMATED'], ['ai', 'AI'], ['custom', 'CUSTOM'], ['my', 'MY MAPS']];
+let arTab = 'all'; try { const v = localStorage.getItem('pf_artab'); if (AR_TABS.some(x => x[0] === v)) arTab = v; } catch (e) { }
 let arPick = null; // set while Challenges borrows the picker: { id: chosen arena or '' for random, done(id) }
-const arItems = () => arTab === 'my' ? [{ add: 1 }, ...THEMES.slice(BUILTIN).map((t, k) => ({ t, i: BUILTIN + k }))] : [...(arPick ? [{ rnd: 1 }] : []), ...THEMES.slice(0, BUILTIN).map((t, i) => ({ t, i }))];
+const arList = () => THEMES.map((t, i) => ({ t, i })).filter(x => (x.i < BUILTIN || !NETG.lobby) && (arTab === 'all' || (window.MYMAPS && MYMAPS.tagsOf(x.t).includes(arTab))));
+const arItems = () => { if (arTab === 'my') return [{ add: 1 }, ...THEMES.slice(BUILTIN).map((t, k) => ({ t, i: BUILTIN + k }))]; const l = arList(); return l.length ? [{ rnd: 1 }, ...l] : []; };
 const arSel = x => arPick ? (x.rnd ? !arPick.id : !!x.t && x.t.id === arPick.id) : x.i === themeIdx;
 function drawArenas() {
-  if (NETG.lobby && arTab === 'my') arTab = 'all'; $('arTabMy').style.display = NETG.lobby ? 'none' : ''; $('arTabAll').classList.toggle('sel', arTab === 'all'); $('arTabMy').classList.toggle('sel', arTab === 'my');
+  if (NETG.lobby && arTab === 'my') arTab = 'all'; $('arTabs').innerHTML = AR_TABS.filter(x => x[0] !== 'my' || !NETG.lobby).map(([k, n]) => `<button class="chip${k === arTab ? ' sel' : ''}" data-tab="${k}">${n}</button>`).join('');
   const items = arItems(), pages = Math.max(1, Math.ceil(items.length / AR_PAGE)); if (arPg < 0) arPg = Math.max(0, Math.floor(items.findIndex(arSel) / AR_PAGE)); arPg = clamp(arPg, 0, pages - 1);
-  const from = arPg * AR_PAGE;
-  $('arGrid').innerHTML = items.slice(from, from + AR_PAGE).map(x => x.add ? `<div class="ar add" data-add="1"><span>+</span><b>ADD MAP</b></div>` : x.rnd ? `<div class="ar add${arSel(x) ? ' sel' : ''}" data-rnd="1"><span>?</span><b>RANDOM</b>${arSel(x) ? '<i>SELECTED</i>' : ''}</div>` : `<div class="ar${arSel(x) ? ' sel' : ''}" data-i="${x.i}"><img src="${arThumb(x.t)}" alt=""><b>${x.t.name.replace(/</g, '&lt;')}</b>${arSel(x) ? '<i>SELECTED</i>' : ''}${x.t.custom ? `<u class="arx" data-ed="${x.i}" title="Edit">&#9998;</u><u class="arx d" data-del="${x.i}" title="Delete">&#10005;</u>` : ''}</div>`).join('');
-  $('arCount').textContent = arTab === 'my' ? `${items.length - 1} of ${window.MYMAPS ? MYMAPS.MAX : 16} maps` : `${BUILTIN} arenas`;
+  const from = arPg * AR_PAGE, edit = x => !arPick && window.MYMAPS ? `<u class="arx" data-ed="${x.i}" title="${x.t.custom ? 'Edit' : 'Categories and zoom'}">&#9998;</u>${x.t.custom ? `<u class="arx d" data-del="${x.i}" title="Delete">&#10005;</u>` : ''}` : '';
+  $('arGrid').innerHTML = items.length ? items.slice(from, from + AR_PAGE).map(x => x.add ? `<div class="ar add" data-add="1"><span>+</span><b>ADD MAP</b></div>` : x.rnd ? `<div class="ar add${arSel(x) ? ' sel' : ''}" data-rnd="1"><span>?</span><b>RANDOM</b>${arSel(x) ? '<i>SELECTED</i>' : ''}</div>` : `<div class="ar${arSel(x) ? ' sel' : ''}" data-i="${x.i}"><img src="${arThumb(x.t)}" alt=""><b>${x.t.name.replace(/</g, '&lt;')}</b>${arSel(x) ? '<i>SELECTED</i>' : ''}${edit(x)}</div>`).join('') : '<div class="arNone">No maps here yet. Tap the pencil on a map to add it to this category.</div>';
+  $('arCount').textContent = arTab === 'my' ? `${items.length - 1} of ${window.MYMAPS ? MYMAPS.MAX : 30} maps` : `${Math.max(0, items.length - 1)} arenas`;
   $('arPager').innerHTML = pages > 1 ? `<button class="pgb" data-pg="${arPg - 1}"${arPg === 0 ? ' disabled' : ''}>\u2039</button>` + pgNums(arPg, pages).map(i => i === '\u2026' ? '<span class="pgd">\u2026</span>' : `<button class="pgb${i === arPg ? ' sel' : ''}" data-pg="${i}">${i + 1}</button>`).join('') + `<button class="pgb" data-pg="${arPg + 1}"${arPg >= pages - 1 ? ' disabled' : ''}>\u203a</button><span id="arPg">Page ${arPg + 1} / ${pages}</span>` : '';
 }
-$('arenaPrev').onclick = () => { arPick = null; arTab = themeIdx >= BUILTIN && !NETG.lobby ? 'my' : 'all'; arPg = -1; drawArenas(); $('arenaPane').classList.add('on'); };
+$('arenaPrev').onclick = () => { arPick = null; arPg = -1; drawArenas(); $('arenaPane').classList.add('on'); };
 $('arClose').onclick = () => $('arenaPane').classList.remove('on');
 $('arGrid').onclick = e => {
   const x = e.target.closest('.arx'); if (x && window.MYMAPS) { e.stopPropagation(); if (x.dataset.ed) MYMAPS.edit(THEMES[+x.dataset.ed]); else MYMAPS.del(THEMES[+x.dataset.del]); return; }
   const c = e.target.closest('.ar'); if (!c) return; if (c.dataset.add) { if (window.MYMAPS) MYMAPS.add(); return; }
   if (arPick) { $('arenaPane').classList.remove('on'); arPick.done(c.dataset.rnd ? '' : THEMES[+c.dataset.i].id); return; }
-  themeIdx = +c.dataset.i; setTheme(THEMES[themeIdx]); $('arenaPane').classList.remove('on'); refreshMenu(); if (NETG.lobby && NETG.refresh) NETG.refresh();
+  const l = c.dataset.rnd ? arList() : null; themeIdx = l ? l[Math.floor(Math.random() * l.length)].i : +c.dataset.i; setTheme(THEMES[themeIdx]); $('arenaPane').classList.remove('on'); refreshMenu(); if (NETG.lobby && NETG.refresh) NETG.refresh(); // random picks from the category shown
 };
-$('arTabAll').onclick = () => { arTab = 'all'; arPg = -1; drawArenas(); }; $('arTabMy').onclick = () => { arTab = 'my'; arPg = -1; drawArenas(); };
+$('arTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; arTab = b.dataset.tab; try { localStorage.setItem('pf_artab', arTab); } catch (x) { } arPg = -1; drawArenas(); };
 $('arPager').onclick = e => { const b = e.target.closest('.pgb'); if (!b || b.disabled) return; arPg = +b.dataset.pg; drawArenas(); };
 
 function toMenu() { if (NETG.on) { NETG.leave(); return; } if (CHL.run) { CHL.exit(); return; } if (trialRun) { const t = trialRun.target; trialRestore(); PROG.openTo(t); return; } if (tourOn) { openTour(); return; } if (lab) { showScreen('labPane'); refreshLab(); } else { shuffleMenu(); showScreen('menu'); } }

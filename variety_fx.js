@@ -95,7 +95,7 @@
       if (f.z <= 2) s.zmax = 0; s.z = f.z;
     });
     // dust puffs
-    if (FX.puffs.length) { const col = dustCol(); for (let i = FX.puffs.length - 1; i >= 0; i--) { const p = FX.puffs[i]; p.t += dt; if (p.t > p.life) { FX.puffs.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .94; const k = p.t / p.life; g.fillStyle = `rgba(${col},${.7 * (1 - k)})`; g.beginPath(); g.arc(p.x, p.y, p.r * (1 + k * 1.6), 0, 6.283); g.fill(); } }
+    if (FX.puffs.length) { const col = dustCol(); for (let i = FX.puffs.length - 1; i >= 0; i--) { const p = FX.puffs[i]; p.t += dt; if (p.t > p.life) { FX.puffs.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .94; drawDust(g, p, `rgba(${col},.7)`); } }
     // melee swipe arcs: a tapered crescent in the move's type colour during the swing
     if (live) for (const f of [P, E]) {
       const a = f.act; if (!a || a.name !== 'melee' || f.dead || a.t < .06 || a.t > .3) continue;

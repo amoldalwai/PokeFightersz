@@ -86,6 +86,13 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 .mvb .rb{margin:-14px auto 0;position:relative;width:max-content;max-width:150px;padding:3px 12px;background:#0b0f18;border:2px solid var(--c2);border-radius:7px;font:900 12px var(--uif);font-style:italic;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
 .mvb .dot{position:absolute;right:-2px;top:-2px;width:26px;height:26px;border-radius:50%;background:var(--c2);color:#111;display:grid;place-items:center;z-index:2;box-shadow:0 2px 6px rgba(0,0,0,.5)}.mvb .dot .sv{width:15px;height:15px;margin:0;fill:#111}
 .mvb.l.on{animation:mvl 1.15s ease both}.mvb.r.on{animation:mvr 1.15s ease both}
+.mn{position:absolute;pointer-events:none;color:#fff;font-family:var(--uif)}.mn.l{left:14px}.mn.r{right:14px}.mn .sv{width:15px;height:15px;margin:0;fill:var(--c);flex:none}.mn em{font-style:normal;color:#ffd34d;margin-left:3px}
+.mn-tag{top:112px;display:flex;align-items:center;gap:7px;padding:5px 11px 5px 9px;background:rgba(8,12,26,.78);border-radius:6px;font-weight:800;font-size:13px;letter-spacing:.6px;text-transform:uppercase;white-space:nowrap;opacity:0;transition:opacity .15s,transform .15s}
+.mn-tag.l{border-left:4px solid var(--c);transform:translateX(-18px)}.mn-tag.r{border-right:4px solid var(--c);transform:translateX(18px);flex-direction:row-reverse}.mn-tag.on{opacity:1;transform:none}
+.mn-text{top:102px;display:flex;align-items:center;gap:6px;font-weight:800;font-size:12px;letter-spacing:1px;text-transform:uppercase;text-shadow:0 1px 2px #000,0 0 4px #000;opacity:0;transition:opacity .25s}
+.mn-text.l,.mn-log.l{left:24px}.mn-text.r,.mn-log.r{right:24px}.mn-text.r{flex-direction:row-reverse}.mn-text i{width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 5px var(--c)}.mn-text.on{opacity:1}
+.mn-log{top:102px;font-weight:700;font-size:11px;letter-spacing:.7px;text-transform:uppercase;text-shadow:0 1px 2px #000,0 0 4px #000}.mn-log.r{text-align:right}
+.mn-log div{line-height:15px;border-left:2px solid var(--c);padding-left:6px}.mn-log.r div{border-left:0;border-right:2px solid var(--c);padding:0 6px 0 0}.mn-log div:nth-child(2){opacity:.6}.mn-log div:nth-child(3){opacity:.35}
 @keyframes mvl{0%{transform:translateX(-140%) rotate(-8deg);opacity:0}16%,80%{transform:rotate(-3deg);opacity:1}100%{transform:translateX(-140%) rotate(-6deg);opacity:0}}
 @keyframes mvr{0%{transform:translateX(140%) rotate(8deg);opacity:0}16%,80%{transform:rotate(3deg);opacity:1}100%{transform:translateX(140%) rotate(6deg);opacity:0}}
 @keyframes mvShn{to{transform:translateX(120%)}}
@@ -413,7 +420,10 @@ body.mob #practiceUI{display:none}
 #arenaPrev{cursor:pointer}
 #arenaPane{--ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-family:var(--ui);background:radial-gradient(110% 90% at 50% -10%,#22337a 0,#0d1330 55%,#070a18 100%);justify-content:flex-start;z-index:6}
 #arenaPane button{font-family:var(--ui)}
-#arHead{width:100%;box-sizing:border-box;padding:10px 12px 6px;display:flex;align-items:center;gap:10px;flex:none}
+#arHead{width:100%;box-sizing:border-box;padding:10px 12px 6px;display:flex;align-items:center;gap:10px;flex:none;flex-wrap:wrap}
+#arTabs{display:flex;gap:6px;width:100%;overflow-x:auto}#arHead #arTabs .chip{flex:1;white-space:nowrap;padding:5px 8px;font-size:12px}
+#arGrid .arNone{grid-column:1/-1;align-self:center;text-align:center;color:#9fb0d8;font-weight:700}
+.meTerrain{display:flex;flex-direction:column;gap:6px}#mapEd.tagsOnly .meTerrain,#mapEd.tagsOnly #meTabs{display:none}
 #arTitle{flex:1;text-align:left;font-weight:800;letter-spacing:2.5px;font-size:16px}
 #arCount{flex:none;font-size:12px;font-weight:700;color:#9fb0d8;background:rgba(255,255,255,.06);border-radius:99px;padding:5px 12px}
 #arGrid{flex:1;min-height:0;width:100%;box-sizing:border-box;padding:4px 12px 6px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:10px}
@@ -588,7 +598,7 @@ body.noHud #fullfx{display:none}
 #pvInfo .tag{font-size:10px;font-weight:800;padding:2px 9px;color:#000}
 #pvPlay{font-family:var(--ui);align-self:center;border:0;border-radius:16px;padding:8px 54px;font-weight:800;font-size:20px;letter-spacing:3px;background:linear-gradient(135deg,#3be87a,#16b552);color:#04210f;cursor:pointer;box-shadow:0 8px 22px rgba(30,210,90,.3)}
 #pvPlay:disabled{opacity:.55;cursor:default}
-body.preview #hud,body.preview #gear,body.preview #practiceUI,body.preview #legend,body.preview #msg,body.preview #vsSplash,body.preview #touch,body.preview .mvb,body.preview #bars,body.preview #tug,body.preview .combo,body.preview #wx{display:none!important}
+body.preview #hud,body.preview #gear,body.preview #practiceUI,body.preview #legend,body.preview #msg,body.preview #vsSplash,body.preview #touch,body.preview .mvb,body.preview .mn,body.preview #bars,body.preview #tug,body.preview .combo,body.preview #wx{display:none!important}
 #title .tbtns{gap:10px}#title .tbtns .bigbtn{padding:9px 0;font-size:22px}
 
 /* ---- combat HUD: clean glass panels with a round portrait, one HP bar and thin stamina and ki lines, glass timer */
@@ -1280,7 +1290,7 @@ body.cryBtn #touch .btn.ab{left:93px!important}body.cryBtn.chAct #touch .btn[dat
 <div id="tbFoot"><div id="tbMsg"></div><button class="chip pillb" id="tbMoves">MOVES</button><button class="go" id="tbGo">FIGHT!</button><button class="go" id="tbNew">NEW TOURNAMENT</button></div>
 </div>
 <div class="ov" id="arenaPane">
-<div id="arHead"><button class="chip" id="arClose" data-ic="arrow-left">BACK</button><div id="arTitle">CHOOSE ARENA</div><button class="chip sel" id="arTabAll">ARENAS</button><button class="chip" id="arTabMy">MY MAPS</button><div id="arCount"></div></div>
+<div id="arHead"><button class="chip" id="arClose" data-ic="arrow-left">BACK</button><div id="arTitle">CHOOSE ARENA</div><div id="arCount"></div><div id="arTabs"></div></div>
 <div id="arGrid"></div>
 <div id="arPager"></div>
 </div>
@@ -1290,15 +1300,19 @@ body.cryBtn #touch .btn.ab{left:93px!important}body.cryBtn.chAct #touch .btn[dat
 <div id="mePrevWrap"><canvas id="mePrev" width="640" height="320"></canvas><div id="meHint"></div><div id="meMsg"></div></div>
 <div id="mePanel">
 <div id="meTabs"><button class="chip" data-t="pic">1 PICTURE</button><button class="chip" data-t="floor">2 FLOOR</button><button class="chip" data-t="info">3 DETAILS</button></div>
-<div class="mePg" data-p="pic"><button class="chip sel" id="mePick">CHOOSE PICTURE</button><label class="meL">ZOOM</label><input type="range" id="meZoom" min="1" max="4" step="0.01" value="1"></div>
-<div class="mePg" data-p="floor"><label class="meL">FLOOR LINE</label><input type="range" id="meFloor" min="0.6" max="0.95" step="0.005" value="0.8"></div>
+<div class="mePg" data-p="pic"><button class="chip sel" id="mePick">CHOOSE PICTURE OR GIF</button><label class="meL">LAYOUT</label><div class="meChips" id="meLayout"></div></div>
+<div class="mePg" data-p="floor"><label class="meL">FLOOR LINE</label><input type="range" id="meFloor" min="0" max="1" step="0.005" value="0.88"></div>
 <div class="mePg" data-p="info">
 <label class="meL">NAME</label><input type="text" id="meName" maxlength="24" placeholder="My Map" autocomplete="off">
+<label class="meL">CATEGORY</label><div class="meChips" id="meTags"></div>
+<label class="meL">CAMERA ZOOM</label><div class="meChips" id="meZoom"></div>
+<div class="meTerrain">
 <label class="meL">TERRAIN</label><div class="meChips" id="meKinds"></div>
 <label class="meL">AMOUNT</label><div class="meChips" id="meAmt"></div>
 <label class="meL">TIME OF DAY</label><div class="meChips" id="meTod"></div>
 <label class="meL">HAZARD</label><div class="meChips" id="meHaz"></div>
 <label class="meL">EFFECT</label><div class="meChips" id="meAmb"></div>
+</div>
 </div>
 </div>
 </div>
@@ -1382,7 +1396,8 @@ body.cryBtn #touch .btn.ab{left:93px!important}body.cryBtn.chAct #touch .btn[dat
             <div class="oitem" id="rAnim"><div class="t"><b>Animated attacks</b><small>Specials play the animated sprites of the HGSS, Platinum, Diamond/Pearl and Emerald games (2D, and 3D with mixed poses)</small></div><button class="sw" id="optAnim" aria-label="Animated attacks"></button></div>
             <div class="oitem" id="rXs"><div class="t"><b>Extra sprites</b><small>2D, and 3D with mixed poses: extra poses mixed into strikes, casts and hits (a new random set each fight). How many per Pok&eacute;mon; All uses every sprite (Pok&eacute;mon 1 to 493)</small></div><div class="seg"><button class="xschip" data-x="0">Off</button><button class="xschip" data-x="6">6</button><button class="xschip" data-x="10">10</button><button class="xschip" data-x="15">15</button><button class="xschip" data-x="20">20</button><button class="xschip" data-x="all">All</button></div></div>
             <div class="oitem"><div class="t"><b>Flyers stay on the ground</b><small>Flying, Ghost and floating Pok&eacute;mon (Mew, Koffing, Metagross...) walk and jump like the others instead of hovering. Single player only; online matches always use the normal rules</small></div><button class="sw" id="optFg" aria-label="Flyers stay on the ground"></button></div>
-            <div class="oitem"><div class="t"><b>Sort sprites</b><small>Swipe each sprite into a category (strike, cast, hurt, wings open...). Saved automatically and used in the next fight. Reject ignores a sprite. You can restore the default any time.</small></div><button class="opick" id="optSort">Open</button></div>
+            <div class="oitem"><div class="t"><b>Sort sprites</b><small>Tap sprites into categories (strike, cast, hurt, wings open...) or swipe them one at a time. Saved automatically and used in the next fight. Reject ignores a sprite. You can restore the default any time.</small></div><button class="opick" id="optSort">Open</button></div>
+            <div class="oitem"><div class="t"><b>Editor's sprite selection</b><small>The game maker's own sorting and animations, for Pok&eacute;mon you have not changed yourself.</small></div><div class="seg"><button class="pickchip" data-v="1">On</button><button class="pickchip" data-v="0">Off</button></div></div>
             <div class="oitem"><div class="t"><b>Vibration</b><small>Buzz when you land or take a hit</small></div><button class="sw" id="optVibe" aria-label="Vibration"></button></div>
           </div>
         </section>
@@ -1392,6 +1407,7 @@ body.cryBtn #touch .btn.ab{left:93px!important}body.cryBtn.chAct #touch .btn[dat
             <div class="oitem"><div class="t"><b>Effects</b><small>Reduced drops clouds and some particles. Online fights always use full effects.</small></div><div class="seg"><button class="fxchip" data-x="full">Full</button><button class="fxchip" data-x="low">Reduced</button></div></div>
       <div class="oitem"><div class="t"><b>Screen shake</b><small>How hard the screen shakes on big hits. Turn it down or off if it bothers you.</small></div><div class="seg"><button class="shkchip" data-k="0">Off</button><button class="shkchip" data-k="0.5">Low</button><button class="shkchip" data-k="1">Normal</button><button class="shkchip" data-k="1.5">High</button></div></div>
       <div class="oitem"><div class="t"><b>Ground impacts</b><small>Craters, cracks and flying stones. Turn them off if the game feels slow.</small></div><div class="seg"><button class="impon" data-v="1">On</button><button class="impon" data-v="0">Off</button></div></div>
+<div class="oitem"><div class="t"><b>Dust style</b><small>The dust kicked up by running, landing and hits.</small></div><div class="seg"><button class="dustchip" data-v="soft">Soft cloud</button><button class="dustchip" data-v="pixel">Pixel puff</button></div></div>
       <div class="oitem"><div class="t"><b>Impact size</b><small>Craters and cracks left by heavy hits.</small></div><div class="seg"><button class="impsize" data-v="small">Small</button><button class="impsize" data-v="huge">Huge</button><button class="impsize" data-v="massive">Massive</button></div></div>
 <div class="oitem"><div class="t"><b>Ground marks</b><small>Fade out removes craters and cracks after the time below. Stay keeps them until the match ends.</small></div><div class="seg"><button class="impstay" data-v="0">Fade out</button><button class="impstay" data-v="1">Stay</button></div></div>
 <div class="oitem" id="rImpT"><div class="t"><b>Fade after</b><small>How long a mark stays on the floor.</small></div><div class="osl"><input type="range" class="vr" id="vImpT" min="3" max="40"><span class="vo" id="oImpT"></span></div></div>
@@ -1425,8 +1441,11 @@ body.cryBtn #touch .btn.ab{left:93px!important}body.cryBtn.chAct #touch .btn[dat
             <div class="oitem"><div class="t"><b>Match length</b><small>Rounds needed to win</small></div><div class="seg"><button class="rndchip" data-r="1">Single</button><button class="rndchip" data-r="3">Best of 3</button></div></div>
             <div class="oitem"><div class="t"><b>Ability length</b><small>How long an ability burst lasts. One use per round. Online matches use the host's choice.</small></div><div class="seg"><button class="abdchip" data-s="35">35 s</button><button class="abdchip" data-s="60">60 s</button><button class="abdchip" data-s="80">80 s</button></div></div>
             <div class="oitem"><div class="t"><b>Camera zoom</b><small>Auto zooms in on small Pok&eacute;mon such as Mankey (up to x1.6) and leaves big ones alone.</small></div><div class="seg"><button class="zmchip" data-z="wide">Wide</button><button class="zmchip" data-z="normal">Normal</button><button class="zmchip" data-z="close">Close</button><button class="zmchip" data-z="auto">Auto</button></div></div>
-            <div class="oitem"><div class="t"><b>Cast cut-ins</b><small>An anime-style cut-in the first time each special or ultimate is used in a match. It freezes the fight for about 2 s. Offline only.</small></div><div class="seg" data-ci="freq"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
-            <div class="oitem"><div class="t"><b>Cut-in style</b><small>Random mixes them all.</small></div><div class="seg ciwrap" data-ci="style"><button data-v="random">Random</button><button data-v="space">Warp Space</button><button data-v="ride">Warp Ride</button><button data-v="panels">Panels</button><button data-v="clones">Clones</button><button data-v="card">Card</button><button data-v="scan">Scan</button><button data-v="eyes">Eyes</button></div></div>
+            <div class="oitem"><div class="t"><b>Move names</b><small>Which moves show their name when you or the computer use them.</small></div><div class="seg ciwrap"><button class="mnfchip" data-v="off">Off</button><button class="mnfchip" data-v="sp">Specials only</button><button class="mnfchip" data-v="all">All moves</button></div></div>
+<div class="oitem"><div class="t"><b>Move name style</b><small>Tap two or more to mix only those. Random uses them all.</small></div><div class="seg ciwrap"><button class="mnschip" data-v="random">Random</button><button class="mnschip" data-v="bubble">Bubble</button><button class="mnschip" data-v="tag">Side tag</button><button class="mnschip" data-v="text">Corner text</button><button class="mnschip" data-v="log">Move log</button></div></div>
+<div class="oitem"><div class="t"><b>Cast cut-ins</b><small>An anime-style cut-in that freezes the fight for about 2 s. Twice a match picks two special moves at random; Every move shows one the first time each is used. Offline only.</small></div><div class="seg ciwrap" data-ci="freq"><button data-v="off">Off</button><button data-v="two">Twice a match</button><button data-v="all">Every move</button></div></div>
+            <div class="oitem"><div class="t"><b>Cut-in bar</b><small>The bar under the move name in the plain cut-in, which plays when Cast cut-ins is Off. Tap two to mix only those. Random uses all three.</small></div><div class="seg ciwrap"><button class="barchip" data-v="random">Random</button><button class="barchip" data-v="classic">Classic</button><button class="barchip" data-v="pattern">Type pattern</button><button class="barchip" data-v="slash">Comic slash</button></div></div>
+<div class="oitem"><div class="t"><b>Cut-in style</b><small>Tap two or more to mix only those. Random uses them all.</small></div><div class="seg ciwrap" data-ci="style"><button data-v="random">Random</button><button data-v="space">Warp Space</button><button data-v="ride">Warp Ride</button><button data-v="panels">Panels</button><button data-v="clones">Clones</button><button data-v="card">Card</button><button data-v="scan">Scan</button><button data-v="eyes">Eyes</button></div></div>
             <div class="oitem"><div class="t"><b>Cut-in framing</b><small>Black cinema bars, with a Pok&eacute; Ball iris or a swoosh wipe in. Random picks one each time.</small></div><div class="seg ciwrap" data-ci="frame"><button data-v="random">Random</button><button data-v="off">Off</button><button data-v="bars">Bars</button><button data-v="iris">Iris</button><button data-v="swoosh">Swoosh</button></div></div>
             <div class="oitem"><div class="t"><b>Cast push-in</b><small>A quick camera push toward the caster on every special.</small></div><div class="seg" data-ci="push"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
             <div class="oitem"><div class="t"><b>Heavy hit punch</b><small>Big hits freeze on a white impact frame with speed lines (critical hits always do).</small></div><div class="seg" data-ci="hit"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
@@ -1494,6 +1513,7 @@ body.cryBtn #touch .btn.ab{left:93px!important}body.cryBtn.chAct #touch .btn[dat
 <script src="data/taunts.js"></script>
 <script src="data/abilities.js"></script>
 <script src="data/dexinfo.js"></script>
+<script src="data/smog.js"></script>
 <script src="data/typefx.js"></script>
 <script src="data/sigfx.js"></script>
 <script src="data/newfx.js"></script>
@@ -1501,6 +1521,7 @@ body.cryBtn #touch .btn.ab{left:93px!important}body.cryBtn.chAct #touch .btn[dat
 <script src="data/specfx.js"></script>
 <script src="data/movefix.js"></script>
 <script src="data/shotfx.js"></script>
+<script src="data/elemshots.js"></script>
     <script src="data/spfx.js"></script>
 <script src="data/whirlfx.js"></script>
 <script src="data/movefx.js"></script>
@@ -1510,6 +1531,7 @@ body.cryBtn #touch .btn.ab{left:93px!important}body.cryBtn.chAct #touch .btn[dat
 <script src="record.js"></script>
 <script src="rankup.js"></script>
 <script src="variety.js"></script>
+<script src="data/editorpicks.js"></script>
 <script src="sorter.js"></script>
 <script src="data/movesfx.js"></script>
 <script src="movesfx.js"></script>
@@ -1517,6 +1539,7 @@ body.cryBtn #touch .btn.ab{left:93px!important}body.cryBtn.chAct #touch .btn[dat
 <script src="impacts.js"></script>
 <script src="body.js"></script>
 <script src="game.js"></script>
+<script src="movenames.js"></script>
 <script src="variety_moves.js"></script>
 <script src="variety_wx.js"></script>
 <script src="variety_ev.js"></script>
@@ -1532,6 +1555,7 @@ body.cryBtn #touch .btn.ab{left:93px!important}body.cryBtn.chAct #touch .btn[dat
 <script src="data/worldroster.js"></script>
 <script src="data/pmd8.js"></script>
 <script src="world.js"></script>
+<script src="data/gifmaps.js"></script>
 <script src="mymaps.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="detmath.js"></script>
